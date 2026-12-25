@@ -3,157 +3,186 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14294f">
 <title>Christmas Bingo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎄%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="/public/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-  :root{--bg:#0d2818;--panel:#14351f;--panel2:#1b4529;--gold:#f2c14e;--red:#c0392b;--cream:#fdf6e3;--muted:#b9cdbd}
-  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--cream);min-height:100dvh}
-  .wrap{max-width:1100px;margin:0 auto;padding:16px}
-  h1{font-size:clamp(28px,6vw,54px);margin:8px 0;color:var(--gold);text-align:center}
-  h2{color:var(--gold)} .sub{text-align:center;color:var(--muted);margin-top:-4px}
-  .card{background:var(--panel);border:1px solid #2c5a3a;border-radius:16px;padding:18px;margin:14px 0}
-  button{background:var(--gold);color:#231a00;border:0;border-radius:12px;padding:14px 20px;font-size:18px;font-weight:700;cursor:pointer}
-  button.secondary{background:var(--panel2);color:var(--cream);border:1px solid #3a7a4e}
-  button.danger{background:var(--red);color:#fff}
-  button:disabled{opacity:.45;cursor:not-allowed}
-  input,select{width:100%;padding:14px;border-radius:12px;border:1px solid #3a7a4e;background:#0a1f12;color:var(--cream);font-size:18px;margin:6px 0 14px}
-  label{color:var(--muted);font-size:14px}
-  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-  .row>*{flex:1}
-  .code{font-size:clamp(44px,10vw,84px);font-weight:900;letter-spacing:.18em;color:var(--gold);text-align:center}
-  .qr{display:block;margin:10px auto;width:min(320px,80vw);background:#fff;border-radius:16px;padding:10px}
-  .joinurl{text-align:center;color:var(--muted);word-break:break-all}
-  .players{display:flex;flex-wrap:wrap;gap:8px}
-  .chip{background:var(--panel2);border:1px solid #3a7a4e;border-radius:999px;padding:8px 14px}
-  .chip.ready{border-color:var(--gold);color:var(--gold)}
-  .ball{width:min(220px,55vw);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#f2c14e 55%,#b8860b);color:#231a00;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:10px auto;font-weight:900}
-  .ball .letter{font-size:clamp(24px,6vw,40px)} .ball .num{font-size:clamp(64px,16vw,110px);line-height:1}
-  .board{display:grid;grid-template-columns:repeat(15,1fr);gap:4px}
-  .board div{text-align:center;padding:6px 0;border-radius:8px;background:#0a1f12;color:#5f7a66;font-size:clamp(11px,2.4vw,16px)}
-  .board div.called{background:var(--gold);color:#231a00;font-weight:800}
-  .board div.last{outline:3px solid var(--red)}
-  .bingo-card{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-width:520px;margin:0 auto}
-  .bingo-card .head{text-align:center;font-size:28px;font-weight:900;color:var(--gold);padding:4px}
-  .cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:clamp(20px,6vw,32px);font-weight:700;background:var(--cream);color:#14351f;border-radius:12px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
-  .cell.marked{background:var(--red);color:#fff}
-  .cell.free{background:var(--gold);color:#231a00;font-size:15px;text-align:center}
-  .winner{background:var(--gold);color:#231a00;border-radius:16px;padding:18px;text-align:center;font-size:clamp(22px,5vw,36px);font-weight:900;margin:14px 0}
+  @font-face{font-family:Lilita;src:url(/public/lilita-one.woff2) format('woff2');font-display:swap}
+  :root{--night:#14294f;--dusk:#40699b;--snow:#f5f9ff;--ink:#17294a;--soft:#51658a;--red:#c8142f;--gold:#ffd166;--line:#cddaec;
+    --B:#cf1b36;--I:#1d66c2;--N:#137a48;--G:#b06a00;--O:#7a3aaf;--display:Lilita,"Arial Rounded MT Bold",system-ui,sans-serif}
+  *{box-sizing:border-box}
+  html{background:var(--night)}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--snow);min-height:100dvh;-webkit-text-size-adjust:100%}
   .hidden{display:none!important}
-  .langs{display:flex;justify-content:flex-end;gap:6px}
-  .langs button{width:auto;min-width:0;margin:0;padding:6px 9px;font-size:12px;line-height:1;border-radius:8px}
-  .topbar{position:sticky;top:0;z-index:5;padding:8px 0;margin:0}
-  .topbar button{margin:0;box-shadow:0 4px 14px rgba(0,0,0,.45)}
-  .big{width:100%;padding:20px;font-size:24px}
-  .status{text-align:center;color:var(--muted)}
-  .lastballs{text-align:center;color:var(--muted);font-size:18px}
+
+  /* Scenery: behind everything, never repainted. Snow only animates transform (GPU). */
+  .sky{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;contain:strict;
+    background:linear-gradient(var(--night),var(--dusk) 85%)}
+  .sky svg{position:absolute;left:0;bottom:0;width:100%;height:min(26vh,220px)}
+  .flakes{position:absolute;left:0;right:0;top:-320px;bottom:0;will-change:transform;animation:fall 16s linear infinite;
+    background:radial-gradient(circle at 204px 306px,#fff 1.2px,transparent 1.8px),radial-gradient(circle at 119px 93px,#fff 1.2px,transparent 1.8px),radial-gradient(circle at 94px 54px,#fff 1.2px,transparent 1.8px),radial-gradient(circle at 153px 14px,#fff 2.2px,transparent 2.8px),radial-gradient(circle at 247px 67px,#fff 0.7px,transparent 1.3px),radial-gradient(circle at 272px 94px,#fff 2.2px,transparent 2.8px),radial-gradient(circle at 235px 163px,#fff 2.2px,transparent 2.8px),radial-gradient(circle at 51px 138px,#fff 2.8px,transparent 3.4px),radial-gradient(circle at 88px 175px,#fff 1.7px,transparent 2.3px);background-size:320px 320px}
+  .flakes.far{opacity:.45;animation-duration:30s;background-position:97px 0}
+  @keyframes fall{to{transform:translate3d(0,320px,0)}}
+
+  .wrap{max-width:1100px;margin:0 auto;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+  .langs{display:flex;gap:2px}
+  .langs button{padding:6px 8px;font-size:12px;line-height:1;border-radius:6px;background:none;color:var(--snow);opacity:.65;box-shadow:none}
+  .langs button[aria-pressed=true]{opacity:1;background:rgba(255,255,255,.18)}
+  header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  h1{font:400 clamp(26px,6vw,46px)/1.1 var(--display);margin:0}
+  h2{font:400 22px/1.2 var(--display);margin:0 0 12px}
+  .paper{background:var(--snow);color:var(--ink);border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 6px 0 rgba(10,24,52,.28)}
+  button{font:700 16px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;border:0;border-radius:10px;padding:13px 16px;cursor:pointer;background:var(--ink);color:#fff;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  button:active{transform:translateY(1px)} button:disabled{opacity:.45;cursor:not-allowed}
+  button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+  button.main{width:100%;background:var(--red);font:400 24px/1 var(--display);padding:17px}
+  button.quiet{background:#dfe8f5;color:var(--ink)}
+  label{display:block;font-size:14px;color:var(--soft)}
+  input,select{width:100%;padding:12px;border-radius:10px;border:1px solid #9db1cf;background:#fff;color:var(--ink);font-size:17px;margin:4px 0 12px}
+  .check{display:flex;gap:8px;align-items:center;margin-bottom:14px} .check input{width:20px;height:20px;margin:0;accent-color:var(--red)}
+  .row{display:flex;gap:10px} .row>*{flex:1;min-width:0}
+  .home{display:grid;gap:0 16px;align-items:start}
+  #join-code{text-transform:uppercase;text-align:center;font:400 30px/1 var(--display);letter-spacing:.25em}
+  #join-error{color:var(--red);margin:8px 0 0}
+
+  /* Christmas bauble: the drawn ball, coloured by its letter */
+  .bauble{position:relative;border-radius:50%;color:#fff;font-family:var(--display);display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.75),rgba(255,255,255,0) 34%),var(--c,var(--soft));box-shadow:inset -8px -10px 18px rgba(0,0,0,.28)}
+  .bauble::before{content:"";position:absolute;bottom:calc(100% - 3px);width:20%;height:11%;border-radius:3px 3px 0 0;background:var(--gold)}
+  .B{--c:var(--B)}.I{--c:var(--I)}.N{--c:var(--N)}.G{--c:var(--G)}.O{--c:var(--O)}
+  .pop{animation:pop .45s cubic-bezier(.3,1.5,.5,1)} @keyframes pop{from{transform:scale(.6) rotate(-14deg)}}
+
+  /* HOST */
+  #host-game{display:grid;gap:10px;justify-items:center;padding-top:6px}
+  #host-game .bauble{width:min(46vw,27dvh);aspect-ratio:1;margin-top:14px;font-size:min(46vw,27dvh)}
+  .bauble .letter{font-size:.17em;line-height:1} .bauble .num{font-size:.46em;line-height:1}
+  .calls{min-height:30px;display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap}
+  .mini{background:var(--c);color:#fff;font:400 15px/1 var(--display);border-radius:99px;padding:6px 9px;white-space:nowrap}
+  .winner{background:var(--gold);color:var(--ink);border-radius:10px;padding:8px 14px;font:400 clamp(18px,5vw,30px)/1.15 var(--display);text-align:center;width:100%}
+  .controls{width:100%;max-width:560px;display:grid;grid-template-columns:2fr 1fr;gap:10px}
+  .board{width:100%;display:grid;grid-template-columns:1.2fr repeat(15,1fr);gap:3px;margin:0;padding:10px}
+  .board div{text-align:center;padding:.4em 0;border-radius:6px;color:#8a9bb8;font-size:clamp(11px,2.1vw,20px);font-variant-numeric:tabular-nums}
+  .board .head{font-family:var(--display);color:var(--c)}
+  .board .called{background:var(--c);color:#fff;font-weight:800}
+  .board .last{box-shadow:0 0 0 3px var(--gold)}
+  .facts{margin:0;background:rgba(20,41,79,.72);border-radius:99px;padding:5px 14px;font-size:14px;text-align:center}
+  .players{display:flex;flex-wrap:wrap;gap:6px;justify-content:center} .chip{background:#dfe8f5;color:var(--ink);border-radius:99px;padding:6px 12px;font-size:15px}
+  #host-lobby{text-align:center} .code{font:400 clamp(46px,13vw,84px)/1 var(--display);letter-spacing:.12em;margin:4px 0;color:var(--red)}
+  .qr{display:block;margin:6px auto;width:min(230px,34dvh)} .joinurl{color:var(--soft);word-break:break-all;margin:0 0 12px;font-size:14px}
+  #host-lobby p{margin:0 0 4px} #host-lobby .players{margin:0 0 14px}
+  details{margin:12px 0;color:var(--ink)} summary{cursor:pointer;font-weight:700} details .row:first-of-type{margin-top:12px}
+
+  /* PLAYER: the whole card always fits the screen, no scrolling. 238px = everything but the card. */
+  body.playing{overflow:hidden} body.playing header h1{display:none} body.playing .sky svg{height:max(0px,calc((100dvh - 238px - 100vw)*.9));max-height:26vh}
+  body.playing header{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top))}
+  #view-player{--cell:min(92px,calc((100vw - 60px)/5),calc((100dvh - 238px - env(safe-area-inset-top) - env(safe-area-inset-bottom))/5.6));
+    display:grid;gap:8px;justify-content:center;grid-template-columns:min(100%,calc(var(--cell)*5 + 36px));justify-items:stretch}
+  .who{height:28px;display:flex;align-items:center;gap:8px;padding-right:76px;font-size:14px;white-space:nowrap;overflow:hidden}
+  .who b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis} .who>span{flex:none;opacity:.85}
+  @media (max-width:350px){.now .mini{font-size:13px;padding:5px 7px} .now .bauble{font-size:20px;padding:0 11px} #player-count{display:none}}
+  #btn-bingo{height:56px;padding:0;font-size:32px;box-shadow:0 4px 0 #7f0a1c}
+  .now{height:46px;display:flex;align-items:center;gap:6px;overflow:hidden}
+  .now .bauble{width:auto;flex:none;white-space:nowrap;height:40px;border-radius:99px;padding:0 16px;flex-direction:row;font-size:24px;box-shadow:none} .now .bauble::before{display:none}
+  .now .winner{padding:0 8px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1}
+  .bingo-card{display:grid;grid-template-columns:repeat(5,var(--cell));grid-template-rows:calc(var(--cell)*.6) repeat(5,var(--cell));justify-content:center;margin:0;padding:6px;gap:4px;background:var(--snow);border-radius:14px}
+  .bingo-card .head{display:flex;align-items:center;justify-content:center;font:400 calc(var(--cell)*.46)/1 var(--display);color:var(--c)}
+  .cell{display:flex;align-items:center;justify-content:center;font:400 calc(var(--cell)*.42)/1 var(--display);background:#e4ecf8;color:var(--ink);border-radius:10px;padding:0;width:100%;height:100%}
+  .cell.marked{border-radius:50%;color:#fff;background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.7),rgba(255,255,255,0) 32%),var(--c)}
+  .cell.free{background:none;font-size:calc(var(--cell)*.62);cursor:default}
+  #player-msg{height:20px;margin:0;text-align:center;font-size:14px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media (orientation:landscape) and (max-height:560px){
+    #view-player{--cell:calc((100dvh - 56px)/5.6);grid-template-columns:minmax(0,300px) auto;grid-template-rows:auto auto auto 1fr;column-gap:16px}
+    .bingo-card{grid-area:1/2/5/3} .who{padding-right:0} body.playing header{top:auto;bottom:8px;right:auto;left:max(12px,env(safe-area-inset-left))}
+  }
+  @media (min-width:760px){
+    .home{grid-template-columns:1.4fr 1fr}
+    #host-game{grid-template-columns:minmax(240px,1fr) 2.2fr;column-gap:24px;align-items:center;padding-top:22px;grid-template-rows:1fr auto auto 1fr}
+    #host-game .bauble{width:min(24vw,40dvh);font-size:min(24vw,40dvh);grid-area:1/1/5/2;margin:0}
+    #host-game .calls{grid-area:2/2} #host-game .controls{grid-area:3/2;max-width:none} #host-game .board,#host-game .facts,#host-game .players{grid-column:1/3}
+    #host-game #btn-sound{grid-area:4/2;align-self:start} .calls .mini{font-size:22px;padding:9px 14px}
+  }
+  @media (prefers-reduced-motion:reduce){.flakes,.pop{animation:none}}
 </style>
 </head>
 <body>
+<div class="sky" aria-hidden="true">
+  <div class="flakes far"></div><div class="flakes"></div>
+  <svg id="sky-hills" viewBox="0 0 1200 220" preserveAspectRatio="xMidYMax slice"><defs><path id="pine" d="M0-120 26-78H14L38-40H22L50 0H-50L-22-40H-38L-14-78H-26Z"/></defs>
+    <path fill="#8fb0d6" d="M0 120Q200 50 430 105T860 85T1200 110V220H0Z"/>
+    <g fill="#1b4a4a"><use href="#pine" x="120" y="150"/><use href="#pine" transform="translate(210 158) scale(.7)"/><use href="#pine" transform="translate(520 150) scale(.8)"/><use href="#pine" x="660" y="160"/><use href="#pine" transform="translate(1010 150) scale(.75)"/><use href="#pine" x="1110" y="165"/></g>
+    <path fill="#e6eff9" d="M0 160Q260 110 560 155T1200 140V220H0Z"/></svg>
+</div>
 <div class="wrap">
-  <div class="langs"><button class="secondary" id="lang-en" aria-label="English">EN</button><button class="secondary" id="lang-pt" aria-label="Português">PT</button></div>
-  <h1 data-i18n="title">🎄 Christmas Bingo</h1>
+  <header><h1 data-i18n="title">Christmas Bingo</h1>
+    <div class="langs"><button id="lang-en" aria-label="English">EN</button><button id="lang-pt" aria-label="Português">PT</button></div></header>
 
-  <!-- HOME -->
-  <section id="view-home">
-    <div class="card">
-      <h2 data-i18n="createRoom">Create a room (host / TV)</h2>
-      <label data-i18n="winPattern">Winning pattern</label>
-      <select id="cfg-pattern">
-        <option value="any-line" selected data-i18n="patAny">Any row, column or diagonal</option>
-        <option value="row" data-i18n="patRow">Row only (horizontal)</option>
-        <option value="column" data-i18n="patCol">Column only (vertical)</option>
-        <option value="diagonal" data-i18n="patDiag">Diagonal only</option>
-        <option value="four-corners" data-i18n="patCorners">Four corners</option>
-        <option value="full-card" data-i18n="patFull">Full card</option>
-      </select>
-      <label data-i18n="autoDraw">Auto draw</label>
-      <select id="cfg-auto">
-        <option value="0" selected data-i18n="autoManual">Manual, I press to draw</option>
-        <option value="8" data-i18n="auto8">Every 8 seconds</option>
-        <option value="12" data-i18n="auto12">Every 12 seconds</option>
-        <option value="20" data-i18n="auto20">Every 20 seconds</option>
-        <option value="30" data-i18n="auto30">Every 30 seconds</option>
-      </select>
-      <label><input type="checkbox" id="cfg-voice" checked style="width:auto"> <span data-i18n="voiceLabel">Call the balls out loud (on this device)</span></label>
-      <p><button class="big" id="btn-create" data-i18n="create">Create room</button></p>
+  <section id="view-home" class="home">
+    <div class="paper">
+      <h2 data-i18n="createRoom">Create a room</h2>
+      <label><span data-i18n="winPattern">How to win</span><select id="cfg-pattern">
+        <option value="any-line" selected data-i18n="patAny"></option><option value="row" data-i18n="patRow"></option><option value="column" data-i18n="patCol"></option>
+        <option value="diagonal" data-i18n="patDiag"></option><option value="four-corners" data-i18n="patCorners"></option><option value="full-card" data-i18n="patFull"></option></select></label>
+      <label><span data-i18n="autoDraw">Drawing</span><select id="cfg-auto">
+        <option value="0" selected data-i18n="autoManual"></option><option value="8" data-i18n="auto8"></option><option value="12" data-i18n="auto12"></option>
+        <option value="20" data-i18n="auto20"></option><option value="30" data-i18n="auto30"></option></select></label>
+      <label class="check"><input type="checkbox" id="cfg-voice" checked> <span data-i18n="voiceLabel"></span></label>
+      <button class="main" id="btn-create" data-i18n="create">Create room</button>
     </div>
-    <div class="card">
+    <div class="paper">
       <h2 data-i18n="joinRoom">Join a room</h2>
-      <label data-i18n="roomCode">Room code</label>
-      <input id="join-code" maxlength="4" placeholder="e.g. K7QX" style="text-transform:uppercase;text-align:center;font-size:28px;letter-spacing:.3em">
-      <button class="big secondary" id="btn-goto-join" data-i18n="join">Join</button>
+      <label><span data-i18n="roomCode">Room code</span><input id="join-code" maxlength="4" placeholder="K7QX" autocapitalize="characters" autocomplete="off"></label>
+      <button id="btn-goto-join" data-i18n="join" style="width:100%">Join</button>
     </div>
   </section>
 
-  <!-- JOIN -->
   <section id="view-join" class="hidden">
-    <div class="card">
-      <h2 style="text-align:center"><span data-i18n="room">Room</span> <span id="join-room-code"></span></h2>
-      <label data-i18n="yourName">Your name</label>
-      <input id="join-name" maxlength="24" placeholder="What should we call you when you win?" data-i18n-ph="namePh">
-      <button class="big" id="btn-join" data-i18n="getCard">Get my card</button>
-      <p class="status" id="join-error"></p>
+    <div class="paper">
+      <h2><span data-i18n="room">Room</span> <span id="join-room-code"></span></h2>
+      <label><span data-i18n="yourName">Your name</span><input id="join-name" maxlength="24" autocomplete="given-name" data-i18n-ph="namePh"></label>
+      <button class="main" id="btn-join" data-i18n="getCard">Get my card</button>
+      <p id="join-error" role="alert"></p>
     </div>
   </section>
 
-  <!-- HOST -->
   <section id="view-host" class="hidden">
-    <div id="host-winner"></div>
-    <div class="card" id="host-lobby">
-      <p class="sub" data-i18n="scanQr">Point your phone camera at the QR code, or join with the code:</p>
-      <div class="code" id="host-code"></div>
+    <div class="paper" id="host-lobby">
+      <p data-i18n="scanQr"></p>
       <img class="qr" id="host-qr" alt="QR code to join the room">
+      <div class="code" id="host-code"></div>
       <p class="joinurl" id="host-joinurl"></p>
-      <h2><span data-i18n="players">Players</span> (<span id="host-ready-count">0/0</span> <span data-i18n="readyWord">ready</span>)</h2>
+      <p><b><span data-i18n="players">Players</span>: <span id="host-count">0</span></b></p>
       <div class="players" id="host-players"></div>
-      <p class="status" id="host-lobby-status" data-i18n="waitingReady">Waiting for everyone to join and mark ready…</p>
-      <button class="big" id="btn-start" data-i18n="startGame">Start the game</button>
+      <button class="main" id="btn-start" data-i18n="startGame">Start the game</button>
     </div>
-    <div class="card hidden" id="host-game">
-      <div class="ball"><div class="letter" id="ball-letter">?</div><div class="num" id="ball-num">–</div></div>
-      <p><button class="big hidden" id="btn-sound" data-i18n="soundOn">🔊 Tap to turn the sound on</button></p>
-      <p class="lastballs" id="last-balls"></p>
-      <div class="row">
-        <button id="btn-draw" data-i18n="drawBall">Draw a ball</button>
-        <button class="secondary" id="btn-pause" data-i18n="pause">Pause</button>
-        <button class="secondary" id="btn-resume" data-i18n="resume">Resume</button>
-      </div>
-      <p></p>
-      <div class="board" id="board"></div>
-      <p class="status"><span id="called-count">0</span>/75 <span data-i18n="balls">balls</span> · <span data-i18n="patternWord">pattern</span>: <span id="host-pattern"></span> · <span data-i18n="roundWord">round</span> <span id="host-round">1</span></p>
+    <div class="hidden" id="host-game">
+      <div class="bauble" id="ball"><span class="letter" id="ball-letter"></span><span class="num" id="ball-num">?</span></div>
+      <div class="calls" id="host-calls" aria-live="polite"></div>
+      <button class="hidden" id="btn-sound" data-i18n="soundOn"></button>
+      <div class="controls"><button class="main" id="btn-draw" data-i18n="drawBall">Draw a ball</button><button class="quiet" id="btn-pause">Pause</button></div>
+      <div class="board paper" id="board"></div>
+      <p class="facts"><span id="called-count">0</span>/75 <span data-i18n="balls">balls</span>, <span data-i18n="roundWord">round</span> <span id="host-round">1</span>. <span data-i18n="winsWith">Wins with</span>: <span id="host-pattern"></span></p>
       <div class="players" id="host-players-game"></div>
     </div>
-    <div class="card">
-      <h2 data-i18n="settings">Settings</h2>
+    <details class="paper"><summary data-i18n="settings">Settings</summary>
       <div class="row">
-        <div><label data-i18n="patternWord">Pattern</label><select id="host-cfg-pattern">
-          <option value="any-line" data-i18n="patAnyShort">Any row/column/diagonal</option>
-          <option value="row" data-i18n="patRowShort">Row only</option><option value="column" data-i18n="patColShort">Column only</option>
-          <option value="diagonal" data-i18n="patDiag">Diagonal only</option><option value="four-corners" data-i18n="patCorners">Four corners</option>
-          <option value="full-card" data-i18n="patFull">Full card</option></select></div>
-        <div><label data-i18n="autoShort">Auto</label><select id="host-cfg-auto">
-          <option value="0">Manual</option><option value="8">8s</option><option value="12">12s</option>
-          <option value="20">20s</option><option value="30">30s</option></select></div>
+        <label><span data-i18n="winPattern">How to win</span><select id="host-cfg-pattern">
+          <option value="any-line" data-i18n="patAny"></option><option value="row" data-i18n="patRow"></option><option value="column" data-i18n="patCol"></option>
+          <option value="diagonal" data-i18n="patDiag"></option><option value="four-corners" data-i18n="patCorners"></option><option value="full-card" data-i18n="patFull"></option></select></label>
+        <label><span data-i18n="autoDraw">Drawing</span><select id="host-cfg-auto">
+          <option value="0" data-i18n="autoManual"></option><option value="8" data-i18n="auto8"></option><option value="12" data-i18n="auto12"></option>
+          <option value="20" data-i18n="auto20"></option><option value="30" data-i18n="auto30"></option></select></label>
       </div>
-      <div class="row">
-        <button class="secondary" id="btn-apply-config" data-i18n="apply">Apply</button>
-        <button class="danger" id="btn-new-round" data-i18n="newRound">New round (new cards)</button>
-      </div>
-    </div>
+      <div class="row"><button class="quiet" id="btn-new-round" data-i18n="newRound">New round</button></div>
+    </details>
   </section>
 
-  <!-- PLAYER -->
   <section id="view-player" class="hidden">
-    <div class="topbar">
-      <button class="big secondary" id="btn-ready">I'm ready ✅</button>
-      <button class="big hidden" id="btn-bingo" style="background:var(--red);color:#fff;font-size:32px">BINGO! 🎉</button>
-    </div>
-    <p class="status" id="player-msg"></p>
-    <div id="player-winner"></div>
-    <p class="status"><span data-i18n="room">Room</span> <b id="player-room"></b> · <span id="player-name"></span> · <span data-i18n="cardWord">card</span> <b id="player-cardcode"></b></p>
-    <p class="lastballs" id="player-last"></p>
+    <div class="who"><b id="player-name"></b><span><span data-i18n="room">Room</span> <span id="player-room"></span>, <span id="player-count"></span></span></div>
+    <button class="main" id="btn-bingo">BINGO!</button>
+    <div class="now" id="player-now" aria-live="polite"></div>
     <div class="bingo-card" id="player-card"></div>
-    <p class="status"><span data-i18n="tapToMark">Tap the numbers as they are called. Pattern</span>: <span id="player-pattern"></span></p>
-    <div class="card"><h2 data-i18n="whoPlaying">Who is playing</h2><div class="players" id="player-players"></div></div>
+    <p id="player-msg" role="status"></p>
   </section>
 </div>
 
@@ -163,51 +192,43 @@ const $ = id => document.getElementById(id);
 // ---- i18n: English default, Portuguese selectable ----
 const STRINGS = {
   en: {
-    title:'🎄 Christmas Bingo', createRoom:'Create a room (host / TV)', winPattern:'Winning pattern',
+    title:'Christmas Bingo', createRoom:'Create a room', winPattern:'How to win',
     patAny:'Any row, column or diagonal', patRow:'Row only (horizontal)', patCol:'Column only (vertical)',
     patDiag:'Diagonal only', patCorners:'Four corners', patFull:'Full card',
-    patAnyShort:'Any row/column/diagonal', patRowShort:'Row only', patColShort:'Column only',
-    autoDraw:'Auto draw', autoManual:'Manual, I press to draw', auto8:'Every 8 seconds', auto12:'Every 12 seconds',
-    auto20:'Every 20 seconds', auto30:'Every 30 seconds', autoShort:'Auto',
-    soundOn:'🔊 Tap to turn the sound on', voiceLabel:'Call the balls out loud (on this device)', create:'Create room',
+    autoDraw:'Drawing', autoManual:'When I press the button', auto8:'Every 8 seconds', auto12:'Every 12 seconds',
+    auto20:'Every 20 seconds', auto30:'Every 30 seconds',
+    soundOn:'🔊 Tap to turn the sound on', voiceLabel:'Call the balls out loud on this device', create:'Create room',
     joinRoom:'Join a room', roomCode:'Room code', join:'Join', room:'Room', yourName:'Your name',
     namePh:'What should we call you when you win?', getCard:'Get my card',
-    scanQr:'Point your phone camera at the QR code, or join with the code:',
-    players:'Players', readyWord:'ready', waitingReady:'Waiting for everyone to join and mark ready…',
+    scanQr:'Point your phone camera here, or type the code',
+    players:'Players', winsWith:'Wins with', inRoom:n=>n===1?'1 player':n+' players',
     startGame:'Start the game', drawBall:'Draw a ball', pause:'Pause', resume:'Resume',
-    balls:'balls', patternWord:'pattern', roundWord:'round', settings:'Settings', apply:'Apply',
-    newRound:'New round (new cards)', cardWord:'card',
-    tapToMark:'Tap the numbers as they are called. Pattern', whoPlaying:'Who is playing',
-    nobodyYet:'Nobody has joined yet', bingoOf:'BINGO for', cardParen:'card',
-    allReady:'Everyone is ready, start!', startAnyway:'Start anyway',
-    lastBall:'Last ball', waitingStart:'Waiting to start…',
-    readyOn:'Ready! Tap to undo', readyOff:"I'm ready ✅",
-    free:'FREE', bingoOk:'🎉 BINGO confirmed!', bingoNo:'Pattern not matched yet, check your card.',
+    balls:'balls', roundWord:'round', settings:'Settings',
+    newRound:'New round with new cards',
+    nobodyYet:'Nobody has joined yet', bingoOf:'BINGO!',
+    waitingStart:'The game is about to start',
+    free:'Free', bingoNo:'Not yet, check your card',
     newRoundConfirm:'New round? Everyone gets a new card.', error:'error',
     patternLabels:{'any-line':'row, column or diagonal','row':'horizontal row','column':'vertical column','diagonal':'diagonal','four-corners':'four corners','full-card':'full card'},
     voiceLang:'en-CA',
   },
   pt: {
-    title:'🎄 Bingo de Natal', createRoom:'Criar uma sala (host / TV)', winPattern:'Padrão pra ganhar',
+    title:'Bingo de Natal', createRoom:'Criar uma sala', winPattern:'Como ganha',
     patAny:'Qualquer linha, coluna ou diagonal', patRow:'Só linha (horizontal)', patCol:'Só coluna (vertical)',
     patDiag:'Só diagonal', patCorners:'Quatro cantos', patFull:'Cartela cheia',
-    patAnyShort:'Qualquer linha/coluna/diagonal', patRowShort:'Só linha', patColShort:'Só coluna',
-    autoDraw:'Sorteio automático', autoManual:'Manual, eu aperto pra sortear', auto8:'A cada 8 segundos', auto12:'A cada 12 segundos',
-    auto20:'A cada 20 segundos', auto30:'A cada 30 segundos', autoShort:'Automático',
-    soundOn:'🔊 Toque para ligar o som', voiceLabel:'Cantar as pedras em voz alta (neste aparelho)', create:'Criar sala',
+    autoDraw:'Sorteio', autoManual:'Quando eu apertar o botão', auto8:'A cada 8 segundos', auto12:'A cada 12 segundos',
+    auto20:'A cada 20 segundos', auto30:'A cada 30 segundos',
+    soundOn:'🔊 Toque para ligar o som', voiceLabel:'Cantar as pedras em voz alta neste aparelho', create:'Criar sala',
     joinRoom:'Entrar numa sala', roomCode:'Código da sala', join:'Entrar', room:'Sala', yourName:'Seu nome',
     namePh:'Como vão te chamar quando você ganhar?', getCard:'Pegar minha cartela',
-    scanQr:'Aponta a câmera do celular pro QR code, ou entra com o código:',
-    players:'Jogadores', readyWord:'prontos', waitingReady:'Esperando o pessoal entrar e marcar pronto…',
+    scanQr:'Aponta a câmera do celular aqui, ou digita o código',
+    players:'Jogadores', winsWith:'Ganha com', inRoom:n=>n===1?'1 jogador':n+' jogadores',
     startGame:'Começar o jogo', drawBall:'Sortear pedra', pause:'Pausar', resume:'Continuar',
-    balls:'pedras', patternWord:'padrão', roundWord:'rodada', settings:'Configuração', apply:'Aplicar',
-    newRound:'Nova rodada (cartelas novas)', cardWord:'cartela',
-    tapToMark:'Toca nos números que saírem pra marcar. Padrão', whoPlaying:'Quem tá jogando',
-    nobodyYet:'Ninguém entrou ainda', bingoOf:'BINGO de', cardParen:'cartela',
-    allReady:'Todo mundo pronto, começar!', startAnyway:'Começar mesmo assim',
-    lastBall:'Última pedra', waitingStart:'Esperando começar…',
-    readyOn:'Pronto(a)! Toca pra desmarcar', readyOff:'Estou pronto(a) ✅',
-    free:'LIVRE', bingoOk:'🎉 BINGO confirmado!', bingoNo:'Ainda não bateu o padrão, confere a cartela.',
+    balls:'pedras', roundWord:'rodada', settings:'Configuração',
+    newRound:'Nova rodada com cartelas novas',
+    nobodyYet:'Ninguém entrou ainda', bingoOf:'BINGO!',
+    waitingStart:'O jogo já vai começar',
+    free:'Livre', bingoNo:'Ainda não, confere a cartela',
     newRoundConfirm:'Nova rodada? Cartelas novas pra todo mundo.', error:'erro',
     patternLabels:{'any-line':'linha, coluna ou diagonal','row':'linha horizontal','column':'coluna vertical','diagonal':'diagonal','four-corners':'quatro cantos','full-card':'cartela cheia'},
     voiceLang:'pt-BR',
@@ -217,11 +238,10 @@ let lang = localStorage.getItem('bingo-lang') || (navigator.language && navigato
 const t = key => STRINGS[lang][key] || STRINGS.en[key] || key;
 function applyLang(){
   document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
-  document.title = t('title').replace('🎄 ','');
+  document.title = t('title');
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
-  $('lang-en').style.outline = lang==='en' ? '2px solid var(--gold)' : '';
-  $('lang-pt').style.outline = lang==='pt' ? '2px solid var(--gold)' : '';
+  $('lang-en').setAttribute('aria-pressed', lang==='en'); $('lang-pt').setAttribute('aria-pressed', lang==='pt');
   if (myCard) drawCard();
   render();
 }
@@ -230,9 +250,9 @@ $('lang-pt').onclick = () => { lang='pt'; localStorage.setItem('bingo-lang',lang
 
 const patternLabel = p => STRINGS[lang].patternLabels[p] || p;
 const letter = n => 'BINGO'[Math.floor((n-1)/15)];
-let state = null, role = null, roomCode = null, hostToken = null, playerToken = null, myCard = null, marked = new Set(), lastSpoken = null, voiceOn = true;
+let state = null, role = null, roomCode = null, hostToken = null, playerToken = null, myCard = null, cardCode = null, marked = new Set(), lastSpoken = null, voiceOn = true;
 
-function show(view){ for (const v of ['home','join','host','player']) $('view-'+v).classList.toggle('hidden', v!==view); }
+function show(view){ document.body.classList.toggle('playing', view==='player'); for (const v of ['home','join','host','player']) $('view-'+v).classList.toggle('hidden', v!==view); }
 async function api(path, body){
   const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body||{})});
   const data = await r.json().catch(()=>({}));
@@ -286,77 +306,84 @@ async function speakBall(ball){
   speechSynthesis.speak(u);
 }
 function playersHtml(el){
-  el.innerHTML = state.players.map(p =>
-    `<span class="chip ${p.ready?'ready':''}">${p.ready?'✅':'⏳'} ${escapeHtml(p.name)}${p.wins?` 🏆×${p.wins}`:''}</span>`).join('') || `<span class="status">${t('nobodyYet')}</span>`;
+  el.innerHTML = state.players.map(p => `<span class="chip">${escapeHtml(p.name)}${p.wins?` 🏆${p.wins>1?p.wins:''}`:''}</span>`).join('');
 }
 function escapeHtml(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
-function winnerHtml(){
-  if (!state.winners.length) return '';
-  return state.winners.map(w=>`<div class="winner">🎉 ${t('bingoOf')} ${escapeHtml(w.name)}! (${t('cardParen')} ${w.cardCode})</div>`).join('');
-}
+const winnerHtml = () => `<div class="winner">${t('bingoOf')} ${state.winners.map(w=>escapeHtml(w.name)).join(', ')} 🎉</div>`;
+const miniHtml = n => `<span class="mini ${letter(n)}">${letter(n)} ${n}</span>`;
 
+let lastShown = null, msgTimer = null;
+function buildBoard(){
+  $('board').innerHTML = [...'BINGO'].map((l,r) => `<div class="head ${l}">${l}</div>` +
+    Array.from({length:15},(_,i)=>r*15+i+1).map(n=>`<div class="${l}" data-ball="${n}">${n}</div>`).join('')).join('');
+}
 function render(){
   if (!state) return;
   voiceOn = state.config.voice;
+  const last = state.lastBall, called = new Set(state.called);
   if (role === 'host'){
-    $('host-winner').innerHTML = winnerHtml();
-    const ready = state.players.filter(p=>p.ready).length;
-    $('host-ready-count').textContent = `${ready}/${state.players.length}`;
-    playersHtml($('host-players')); playersHtml($('host-players-game'));
     const inLobby = state.status === 'lobby';
     $('host-lobby').classList.toggle('hidden', !inLobby);
     $('host-game').classList.toggle('hidden', inLobby);
+    $('host-count').textContent = state.players.length;
+    playersHtml($('host-players')); playersHtml($('host-players-game'));
     $('btn-start').disabled = state.players.length === 0;
-    $('btn-start').textContent = ready === state.players.length && ready>0 ? t('allReady') : t('startAnyway');
     $('host-pattern').textContent = patternLabel(state.config.pattern);
+    $('host-cfg-pattern').value = state.config.pattern; $('host-cfg-auto').value = state.config.autoSeconds;
     $('host-round').textContent = state.round;
     $('called-count').textContent = state.called.length;
-    if (state.lastBall){
-      $('ball-letter').textContent = letter(state.lastBall);
-      $('ball-num').textContent = state.lastBall;
-      if (lastSpoken !== state.called.length){ lastSpoken = state.called.length; speakBall(state.lastBall); }
-    } else { lastSpoken = 0; $('ball-letter').textContent='?'; $('ball-num').textContent='–'; }
-    $('last-balls').textContent = state.called.slice(-6).map(n=>letter(n)+n).join(' · ');
-    $('board').innerHTML = Array.from({length:75},(_,i)=>i+1).map(n =>
-      `<div class="${state.called.includes(n)?'called':''} ${n===state.lastBall?'last':''}">${n}</div>`).join('');
-    $('btn-pause').disabled = state.status !== 'playing';
-    $('btn-resume').disabled = state.status !== 'paused';
+    $('ball-letter').textContent = last ? letter(last) : ''; $('ball-num').textContent = last || '?';
+    if (last !== lastShown){
+      lastShown = last; $('ball').className = 'bauble ' + (last ? letter(last) : '');
+      if (last){ void $('ball').offsetWidth; $('ball').classList.add('pop'); }
+    }
+    if (!last) lastSpoken = 0;
+    else if (lastSpoken !== state.called.length){ lastSpoken = state.called.length; speakBall(last); }
+    $('host-calls').innerHTML = state.winners.length && state.status === 'paused' ? winnerHtml() : state.called.slice(-6,-1).reverse().map(miniHtml).join('');
+    if (!$('board').children.length) buildBoard();
+    document.querySelectorAll('#board [data-ball]').forEach(c => { const n = +c.dataset.ball; c.classList.toggle('called', called.has(n)); c.classList.toggle('last', n === last); });
+    $('btn-pause').textContent = t(state.status === 'paused' ? 'resume' : 'pause');
+    $('btn-pause').disabled = state.status === 'finished';
     $('btn-draw').disabled = state.status === 'finished';
   }
   if (role === 'player'){
-    const lobby = state.status === 'lobby'; // same spot at the top: "ready" before the game, BINGO during it
-    $('btn-ready').classList.toggle('hidden', !lobby); $('btn-bingo').classList.toggle('hidden', lobby);
-    $('player-winner').innerHTML = winnerHtml();
-    $('player-pattern').textContent = patternLabel(state.config.pattern);
-    $('player-last').textContent = state.lastBall ? `${t('lastBall')}: ${letter(state.lastBall)} ${state.lastBall}` : t('waitingStart');
-    playersHtml($('player-players'));
+    const lobby = state.status === 'lobby';
+    $('btn-bingo').disabled = lobby;
+    $('player-count').textContent = t('inRoom')(state.players.length);
+    $('player-now').innerHTML = lobby ? `<b>${t('waitingStart')}</b>`
+      : state.winners.length && state.status === 'paused' ? winnerHtml()
+      : last ? `<span class="bauble ${letter(last)}">${letter(last)} ${last}</span>` + state.called.slice(-5,-1).reverse().map(miniHtml).join('') : '';
+    if (!msgTimer) $('player-msg').textContent = `${t('winsWith')}: ${patternLabel(state.config.pattern)}`;
     const me = state.players.find(p=>p.id===localStorage.getItem('bingo-player-id-'+roomCode));
-    if (me) $('btn-ready').textContent = me.ready ? t('readyOn') : t('readyOff');
     // new round: card changed on the server, fetch it again
-    if (me && me.cardCode !== $('player-cardcode').textContent) rejoin();
-    document.querySelectorAll('.cell[data-n]').forEach(c=>{
-      const n = +c.dataset.n;
-      c.classList.toggle('marked', marked.has(n));
-    });
+    if (me && me.cardCode !== cardCode) rejoin();
+    document.querySelectorAll('.cell[data-n]').forEach(c => c.classList.toggle('marked', marked.has(+c.dataset.n)));
   }
 }
-
-async function rejoin(){
-  const data = await api(`/api/rooms/${roomCode}/join`, {playerToken});
-  myCard = data.card; marked = new Set();
-  $('player-cardcode').textContent = data.cardCode;
+// Marks survive a reload of the same card.
+const marksKey = () => `bingo-marks-${roomCode}-${cardCode}`;
+function setCard(data){
+  myCard = data.card; cardCode = data.cardCode;
+  try { marked = new Set(JSON.parse(localStorage.getItem(marksKey()) || '[]')); } catch { marked = new Set(); }
   drawCard();
 }
-function drawCard(){
-  const heads = 'BINGO'.split('').map(l=>`<div class="head">${l}</div>`).join('');
-  const cells = myCard.map(n => n===0
-    ? `<div class="cell free">🎄<br>${t('free')}</div>`
-    : `<div class="cell" data-n="${n}">${n}</div>`).join('');
-  $('player-card').innerHTML = heads + cells;
-  document.querySelectorAll('.cell[data-n]').forEach(c=>c.onclick=()=>{
-    const n=+c.dataset.n; marked.has(n)?marked.delete(n):marked.add(n); render();
-  });
+async function rejoin(){
+  setCard(await api(`/api/rooms/${roomCode}/join`, {playerToken}));
+  render();
 }
+function drawCard(){
+  const L = i => 'BINGO'[i%5];
+  $('player-card').innerHTML = [...'BINGO'].map(l=>`<div class="head ${l}">${l}</div>`).join('') + myCard.map((n,i) => n===0
+    ? `<div class="cell free" role="img" aria-label="${t('free')}">🎄</div>`
+    : `<button class="cell ${L(i)}" data-n="${n}">${n}</button>`).join('');
+}
+$('player-card').onclick = e => {
+  const c = e.target.closest('.cell[data-n]'); if (!c) return;
+  const n = +c.dataset.n;
+  marked.has(n) ? marked.delete(n) : marked.add(n);
+  c.classList.toggle('marked', marked.has(n));
+  localStorage.setItem(marksKey(), JSON.stringify([...marked]));
+};
 
 // ---- home ----
 $('btn-create').onclick = async () => {
@@ -367,8 +394,6 @@ $('btn-create').onclick = async () => {
   $('host-code').textContent = roomCode;
   $('host-qr').src = `/api/rooms/${roomCode}/qr.svg`;
   $('host-joinurl').textContent = data.joinUrl;
-  $('host-cfg-pattern').value = $('cfg-pattern').value;
-  $('host-cfg-auto').value = $('cfg-auto').value;
   show('host'); connect(roomCode);
 };
 $('btn-goto-join').onclick = () => {
@@ -381,22 +406,19 @@ $('btn-join').onclick = async () => {
   try {
     const saved = localStorage.getItem('bingo-player-'+roomCode);
     const data = await api(`/api/rooms/${roomCode}/join`, {name:$('join-name').value, playerToken: saved || undefined});
-    role='player'; playerToken=data.playerToken; myCard=data.card;
+    role='player'; playerToken=data.playerToken;
     localStorage.setItem('bingo-player-'+roomCode, playerToken);
     localStorage.setItem('bingo-player-id-'+roomCode, data.playerId);
     $('player-room').textContent = roomCode;
     $('player-name').textContent = data.name;
-    $('player-cardcode').textContent = data.cardCode;
-    drawCard(); show('player'); connect(roomCode);
+    setCard(data); show('player'); connect(roomCode);
   } catch(e){ $('join-error').textContent = e.message; }
-};
-$('btn-ready').onclick = async () => {
-  const me = state && state.players.find(p=>p.id===localStorage.getItem('bingo-player-id-'+roomCode));
-  await api(`/api/rooms/${roomCode}/ready`, {playerToken, ready: !(me && me.ready)});
 };
 $('btn-bingo').onclick = async () => {
   const data = await api(`/api/rooms/${roomCode}/bingo`, {playerToken});
-  $('player-msg').textContent = data.ok ? t('bingoOk') : t('bingoNo');
+  if (data.ok) return;
+  $('player-msg').textContent = t('bingoNo');
+  clearTimeout(msgTimer); msgTimer = setTimeout(() => { msgTimer = null; render(); }, 3000);
 };
 
 // ---- host controls ----
@@ -404,10 +426,9 @@ const hostApi = (action, extra) => api(`/api/rooms/${roomCode}/${action}`, {host
 $('btn-start').onclick = () => hostApi('start');
 $('btn-sound').onclick = () => speakBall(state.lastBall);
 $('btn-draw').onclick = () => hostApi('draw');
-$('btn-pause').onclick = () => hostApi('pause');
-$('btn-resume').onclick = () => hostApi('resume');
+$('btn-pause').onclick = () => hostApi(state.status === 'paused' ? 'resume' : 'pause');
 $('btn-new-round').onclick = () => { if (confirm(t('newRoundConfirm'))) hostApi('new-round'); };
-$('btn-apply-config').onclick = () => hostApi('config', {pattern:$('host-cfg-pattern').value, autoSeconds:+$('host-cfg-auto').value});
+$('host-cfg-pattern').onchange = $('host-cfg-auto').onchange = () => hostApi('config', {pattern:$('host-cfg-pattern').value, autoSeconds:+$('host-cfg-auto').value});
 
 // ---- boot from URL /r/CODE ----
 applyLang();

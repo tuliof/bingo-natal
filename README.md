@@ -2,7 +2,7 @@
 
 Multiplayer bingo for playing with family and friends: the host opens a room on a big
 screen (TV/laptop), players join from their phones by scanning a QR code (or typing a
-4-letter code), get their card on their own phone, mark themselves ready, and the game starts.
+4-letter code), get their card on their own phone, and the host starts the game.
 
 UI in **English and Portuguese**, switchable at the top of the page (defaults to the
 browser language, remembered per device).
@@ -13,7 +13,7 @@ browser language, remembered per device).
    corners, full card…) and manual or automatic drawing, and creates a room.
 2. The host screen shows a QR code and the room code.
 3. Each player scans it, enters a name, and gets a 5×5 card (free center).
-4. Everyone marks **ready**; the host starts (or forces the start).
+4. The host starts the game when everyone is in.
 5. Balls are drawn on the host screen, called out loud if voice is enabled.
    Players tap numbers on their cards to mark them.
 6. Whoever matches the pattern presses **BINGO!** — the server validates it against
@@ -76,6 +76,8 @@ to the browser voice — the game never goes silent because of it.
   Anyone with the room code can join — built for temporary public use, no sensitive data.
 - `GET /healthz` for healthchecks.
 
+- The display font is [Lilita One](https://fonts.google.com/specimen/Lilita+One) (SIL OFL, `public/lilita-one-LICENSE.txt`).
+
 ## Tests
 
 ```bash
@@ -83,7 +85,7 @@ npm test
 ```
 
 Boots the server on a random port and simulates a host plus two players: create room,
-join, ready, start, draw until someone matches the pattern, reject a false bingo,
+join, start, draw until someone matches the pattern, reject a false bingo,
 accept a real one, and start a new round.
 
 ---
@@ -92,7 +94,7 @@ accept a real one, and start a new round.
 
 Bingo multiplayer pra jogar em família: o host abre a sala numa tela grande, os jogadores
 entram pelo celular escaneando o QR code (ou digitando o código de 4 letras), recebem a
-cartela no próprio celular, marcam "pronto" e o jogo começa. Interface em inglês e
+cartela no próprio celular e o host começa o jogo. Interface em inglês e
 português, com seletor no topo da página. Pra rodar: `docker compose up -d --build`,
 porta 3000, com `PUBLIC_URL` apontando pro domínio público (é o que vai no QR code).
 Voz local opcional via variáveis `TTS_*`, sempre com fallback pra voz do navegador.

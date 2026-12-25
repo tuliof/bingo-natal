@@ -43,8 +43,6 @@ async function main() {
   const ana2 = await post(`/api/rooms/${code}/join`, { playerToken: ana.data.playerToken });
   assert.deepEqual(ana2.data.card, ana.data.card);
 
-  await post(`/api/rooms/${code}/ready`, { playerToken: ana.data.playerToken, ready: true });
-  await post(`/api/rooms/${code}/ready`, { playerToken: bob.data.playerToken, ready: true });
 
   // players cannot draw
   const forbidden = await post(`/api/rooms/${code}/draw`, { playerToken: ana.data.playerToken });

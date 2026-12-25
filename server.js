@@ -72,7 +72,7 @@ function publicState(room) {
     called: room.called,
     lastBall: room.called.length ? room.called[room.called.length - 1] : null,
     players: [...room.players.values()].map(p => ({
-      id: p.id, name: p.name, ready: p.ready, connected: p.connected,
+      id: p.id, name: p.name, connected: p.connected,
       wins: p.wins, cardCode: p.cardCode,
     })),
     winners: room.winners,
@@ -106,7 +106,7 @@ function newRound(room) {
   room.round += 1;
   room.status = 'lobby';
   for (const p of room.players.values()) {
-    p.card = makeCard(); p.cardCode = rand(2).toUpperCase(); p.ready = false;
+    p.card = makeCard(); p.cardCode = rand(2).toUpperCase();
   }
   clearTimeout(room.timer);
   broadcast(room);
@@ -131,12 +131,12 @@ function readBody(req) {
     req.on('close', () => resolve({})); // aborted or oversized body
   });
 }
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 function serveStatic(res, file) {
   const full = path.join(__dirname, 'public', file);
   fs.readFile(full, (err, buf) => {
     if (err) { res.writeHead(404); return res.end('not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': file.endsWith('.woff2') ? 'public, max-age=31536000, immutable' : 'no-cache' });
     res.end(buf);
   });
 }
@@ -216,19 +216,12 @@ async function handle(req, res) {
       if (player) { player.connected = true; broadcast(room); return sendJson(res, 200, { playerId: player.id, playerToken: player.token, card: player.card, cardCode: player.cardCode, name: player.name }); }
       const name = String(body.name || '').trim().slice(0, 24) || 'Player';
       const p = {
-        id: rand(4), token: rand(16), name, ready: false, connected: true,
+        id: rand(4), token: rand(16), name, connected: true,
         card: makeCard(), cardCode: rand(2).toUpperCase(), wins: 0,
       };
       room.players.set(p.id, p);
       broadcast(room);
       return sendJson(res, 201, { playerId: p.id, playerToken: p.token, card: p.card, cardCode: p.cardCode, name: p.name });
-    }
-
-    if (req.method === 'POST' && action === 'ready') {
-      if (!player) return sendJson(res, 403, { error: 'player not found' });
-      player.ready = !!body.ready;
-      broadcast(room);
-      return sendJson(res, 200, { ok: true });
     }
 
     if (req.method === 'POST' && action === 'bingo') {
@@ -256,7 +249,7 @@ async function handle(req, res) {
       if (action === 'start') {
         if (room.status === 'lobby') { room.status = 'playing'; broadcast(room); scheduleAuto(room); }
       }
-      if (action === 'draw') { if (room.status === 'lobby') room.status = 'playing'; drawBall(room); }
+      if (action === 'draw') { if (room.status === 'lobby' || room.status === 'paused') room.status = 'playing'; drawBall(room); }
       if (action === 'pause') { if (room.status === 'playing') { room.status = 'paused'; clearTimeout(room.timer); broadcast(room); } }
       if (action === 'resume') { if (room.status === 'paused') { room.status = 'playing'; broadcast(room); scheduleAuto(room); } }
       if (action === 'new-round') newRound(room);
