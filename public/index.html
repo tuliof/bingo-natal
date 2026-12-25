@@ -61,6 +61,9 @@
   .mini{background:var(--c);color:#fff;font:400 15px/1 var(--display);border-radius:99px;padding:6px 9px;white-space:nowrap}
   .winner{background:var(--gold);color:var(--ink);border-radius:10px;padding:8px 14px;font:400 clamp(18px,5vw,30px)/1.15 var(--display);text-align:center;width:100%}
   .controls{width:100%;max-width:560px;display:grid;grid-template-columns:2fr 1fr;gap:10px}
+  .auto{text-align:left} .auto select{margin:2px 0 0;padding:9px 12px}
+  #host-lobby .auto{margin:0 0 12px}
+  .controls .auto{grid-column:1/-1;color:#fff;font-weight:700;text-shadow:0 1px 2px var(--night)}
   .board{width:100%;display:grid;grid-template-columns:1.2fr repeat(15,1fr);gap:3px;margin:0;padding:10px}
   .board div{text-align:center;padding:.4em 0;border-radius:6px;color:#8a9bb8;font-size:clamp(11px,2.1vw,20px);font-variant-numeric:tabular-nums}
   .board .head{font-family:var(--display);color:var(--c)}
@@ -136,8 +139,8 @@
       <label><span data-i18n="winPattern">How to win</span><select id="cfg-pattern">
         <option value="any-line" selected data-i18n="patAny"></option><option value="row" data-i18n="patRow"></option><option value="column" data-i18n="patCol"></option>
         <option value="diagonal" data-i18n="patDiag"></option><option value="four-corners" data-i18n="patCorners"></option><option value="full-card" data-i18n="patFull"></option></select></label>
-      <label><span data-i18n="autoDraw">Drawing</span><select id="cfg-auto">
-        <option value="0" selected data-i18n="autoManual"></option><option value="3" data-secs="3"></option><option value="4" data-secs="4"></option><option value="5" data-secs="5"></option><option value="6" data-secs="6"></option><option value="8" data-secs="8"></option><option value="10" data-secs="10"></option><option value="15" data-secs="15"></option><option value="20" data-secs="20"></option><option value="30" data-secs="30"></option></select></label>
+      <label><span data-i18n="autoDraw">Automatic drawing</span><select id="cfg-auto">
+        <option value="0" data-i18n="autoManual"></option><option value="3" data-secs="3"></option><option value="4" data-secs="4"></option><option value="5" selected data-secs="5"></option><option value="6" data-secs="6"></option><option value="8" data-secs="8"></option><option value="10" data-secs="10"></option><option value="15" data-secs="15"></option><option value="20" data-secs="20"></option><option value="30" data-secs="30"></option></select></label>
       <label class="check"><input type="checkbox" id="cfg-voice" checked> <span data-i18n="voiceLabel"></span></label>
       <label class="voice hidden"><span data-i18n="voicePick">Voice</span><select></select></label>
       <label class="check"><input type="checkbox" id="cfg-recent"> <span data-i18n="showRecent"></span></label>
@@ -168,13 +171,15 @@
       <p class="joinurl" id="host-joinurl"></p>
       <p><b><span data-i18n="players">Players</span>: <span id="host-count">0</span></b></p>
       <div class="players" id="host-players"></div>
+      <label class="auto" id="host-auto"><span data-i18n="autoDraw">Automatic drawing</span><select id="host-cfg-auto">
+          <option value="0" data-i18n="autoManual"></option><option value="3" data-secs="3"></option><option value="4" data-secs="4"></option><option value="5" data-secs="5"></option><option value="6" data-secs="6"></option><option value="8" data-secs="8"></option><option value="10" data-secs="10"></option><option value="15" data-secs="15"></option><option value="20" data-secs="20"></option><option value="30" data-secs="30"></option></select></label>
       <button class="main" id="btn-start" data-i18n="startGame">Start the game</button>
     </div>
     <div class="hidden" id="host-game">
       <div class="bauble" id="ball"><span class="letter" id="ball-letter"></span><span class="num" id="ball-num">?</span></div>
       <div class="calls" id="host-calls" aria-live="polite"></div>
       <button class="hidden" id="btn-sound" data-i18n="soundOn"></button>
-      <div class="controls"><button class="main" id="btn-draw" data-i18n="drawBall">Draw a ball</button><button class="quiet" id="btn-pause">Pause</button></div>
+      <div class="controls" id="host-controls"><button class="main" id="btn-draw" data-i18n="drawBall">Draw a ball</button><button class="quiet" id="btn-pause">Pause</button></div>
       <div class="board paper" id="board"></div>
       <p class="facts"><span id="called-count">0</span>/75 <span data-i18n="balls">balls</span>, <span data-i18n="roundWord">round</span> <span id="host-round">1</span>. <span data-i18n="winsWith">Wins with</span>: <span id="host-pattern"></span></p>
       <div class="players" id="host-players-game"></div>
@@ -184,8 +189,6 @@
         <label><span data-i18n="winPattern">How to win</span><select id="host-cfg-pattern">
           <option value="any-line" data-i18n="patAny"></option><option value="row" data-i18n="patRow"></option><option value="column" data-i18n="patCol"></option>
           <option value="diagonal" data-i18n="patDiag"></option><option value="four-corners" data-i18n="patCorners"></option><option value="full-card" data-i18n="patFull"></option></select></label>
-        <label><span data-i18n="autoDraw">Drawing</span><select id="host-cfg-auto">
-          <option value="0" data-i18n="autoManual"></option><option value="3" data-secs="3"></option><option value="4" data-secs="4"></option><option value="5" data-secs="5"></option><option value="6" data-secs="6"></option><option value="8" data-secs="8"></option><option value="10" data-secs="10"></option><option value="15" data-secs="15"></option><option value="20" data-secs="20"></option><option value="30" data-secs="30"></option></select></label>
       </div>
       <label class="voice hidden"><span data-i18n="voicePick">Voice</span><select></select></label>
       <label class="check"><input type="checkbox" id="host-cfg-recent"> <span data-i18n="showRecent"></span></label>
@@ -216,7 +219,7 @@ const STRINGS = {
     title:'Christmas Bingo', createRoom:'Create a room', winPattern:'How to win',
     patAny:'Any row, column or diagonal', patRow:'Row only (horizontal)', patCol:'Column only (vertical)',
     patDiag:'Diagonal only', patCorners:'Four corners', patFull:'Full card',
-    autoDraw:'Drawing', autoManual:'When I press the button',
+    autoDraw:'Automatic drawing', autoManual:'Off, I press the button',
     everySecs:n=>`Every ${n} seconds`,
     soundOn:'🔊 Tap to turn the sound on', voicePick:'Voice', showRecent:'Show the latest balls on the players\' phones', testHost:'Open as the host screen (test room)', voiceMix:'Surprise me, a different one each ball', voiceLabel:'Call the balls out loud on this device', create:'Create room',
     joinRoom:'Join a room', roomCode:'Room code', join:'Join', room:'Room', yourName:'Your name',
@@ -238,7 +241,7 @@ const STRINGS = {
     title:'Bingo de Natal', createRoom:'Criar uma sala', winPattern:'Como ganha',
     patAny:'Qualquer linha, coluna ou diagonal', patRow:'Só linha (horizontal)', patCol:'Só coluna (vertical)',
     patDiag:'Só diagonal', patCorners:'Quatro cantos', patFull:'Cartela cheia',
-    autoDraw:'Sorteio', autoManual:'Quando eu apertar o botão',
+    autoDraw:'Sorteio automático', autoManual:'Desligado, eu sorteio no botão',
     everySecs:n=>`A cada ${n} segundos`,
     soundOn:'🔊 Toque para ligar o som', voicePick:'Voz', showRecent:'Mostrar as últimas pedras no celular dos jogadores', testHost:'Abrir como host (sala de teste)', voiceMix:'Surpresa, uma diferente a cada pedra', voiceLabel:'Cantar as pedras em voz alta neste aparelho', create:'Criar sala',
     joinRoom:'Entrar numa sala', roomCode:'Código da sala', join:'Entrar', room:'Sala', yourName:'Seu nome',
@@ -442,13 +445,20 @@ function render(){
   winsSeen = state.winners.length;
   if (role === 'host'){
     const inLobby = state.status === 'lobby';
+    // one speed select: above "start" in the lobby, under the draw buttons during the game
+    const speed = $('host-auto'), slot = $(inLobby ? 'host-lobby' : 'host-controls');
+    if (speed.parentNode !== slot) slot.insertBefore(speed, inLobby ? $('btn-start') : null);
     $('host-lobby').classList.toggle('hidden', !inLobby);
     $('host-game').classList.toggle('hidden', inLobby);
     $('host-count').textContent = state.players.length;
     playersHtml($('host-players')); playersHtml($('host-players-game'));
     $('btn-start').disabled = state.players.length === 0;
     $('host-pattern').textContent = patternLabel(state.config.pattern);
-    $('host-cfg-pattern').value = state.config.pattern; $('host-cfg-auto').value = state.config.autoSeconds; $('host-cfg-recent').checked = state.config.showRecent;
+    $('host-cfg-pattern').value = state.config.pattern; $('host-cfg-recent').checked = state.config.showRecent;
+    // do not reset a select in use unless the server value really changed
+    const auto = $('host-cfg-auto'), secs = String(state.config.autoSeconds);
+    if (document.activeElement !== auto || auto.dataset.server !== secs) auto.value = secs;
+    auto.dataset.server = secs;
     $('host-round').textContent = state.round;
     $('called-count').textContent = state.called.length;
     $('ball-letter').textContent = last ? letter(last) : ''; $('ball-num').textContent = last || '?';
@@ -513,6 +523,16 @@ $('player-card').onclick = e => {
 };
 
 // ---- home ----
+// The host's choices, remembered on this device to prefill the next room.
+function savedSetup(){ try { return JSON.parse(localStorage.getItem('bingo-setup')) || {}; } catch { return {}; } }
+function saveSetup(changes){ localStorage.setItem('bingo-setup', JSON.stringify({...savedSetup(), ...changes})); }
+function prefill(){
+  const s = savedSetup(), has = (id, v) => [...$(id).options].some(o => o.value === String(v));
+  if (has('cfg-pattern', s.pattern)) $('cfg-pattern').value = s.pattern;
+  if (has('cfg-auto', s.auto)) $('cfg-auto').value = s.auto;
+  if (typeof s.voice === 'boolean') $('cfg-voice').checked = s.voice;
+  if (typeof s.recent === 'boolean') $('cfg-recent').checked = s.recent;
+}
 // The last room this device hosted or played in, offered on the home page while it still exists.
 function remember(host){ if (roomCode !== 'XYZW') localStorage.setItem('bingo-last', JSON.stringify({code:roomCode, host})); }
 function renderBack(){
@@ -532,6 +552,7 @@ $('btn-home').onclick = () => {
 };
 $('btn-create').onclick = async () => {
   const data = await api('/api/rooms', {pattern:$('cfg-pattern').value, autoSeconds:+$('cfg-auto').value, voice:$('cfg-voice').checked, showRecent:$('cfg-recent').checked});
+  saveSetup({pattern:$('cfg-pattern').value, auto:+$('cfg-auto').value, voice:$('cfg-voice').checked, recent:$('cfg-recent').checked});
   role='host'; roomCode=data.code; hostToken=data.hostToken;
   localStorage.setItem('bingo-host-'+roomCode, hostToken);
   history.replaceState(null,'','/r/'+roomCode+'?host=1');
@@ -573,11 +594,15 @@ $('btn-sound').onclick = () => speakBall(state.lastBall);
 $('btn-draw').onclick = () => hostApi('draw');
 $('btn-pause').onclick = () => hostApi(state.status === 'paused' ? 'resume' : 'pause');
 $('btn-new-round').onclick = () => { if (confirm(t('newRoundConfirm'))) hostApi('new-round'); };
-$('host-cfg-pattern').onchange = $('host-cfg-auto').onchange = $('host-cfg-recent').onchange = () => hostApi('config', {pattern:$('host-cfg-pattern').value, autoSeconds:+$('host-cfg-auto').value, showRecent:$('host-cfg-recent').checked});
+$('host-cfg-pattern').onchange = $('host-cfg-auto').onchange = $('host-cfg-recent').onchange = () => {
+  const pattern = $('host-cfg-pattern').value, auto = +$('host-cfg-auto').value, recent = $('host-cfg-recent').checked;
+  if (roomCode !== 'XYZW') saveSetup({pattern, auto, recent});
+  hostApi('config', {pattern, autoSeconds:auto, showRecent:recent});
+};
 
 // ---- boot from URL /r/CODE ----
 loadVoices(); document.querySelector('details').ontoggle = loadVoices; // new voices appear once recorded
-applyLang();
+prefill(); applyLang();
 (function boot(){
   const m = location.pathname.match(/^\/r\/([A-Za-z0-9]{4})/);
   if (!m){ offerBack(); return show('home'); }

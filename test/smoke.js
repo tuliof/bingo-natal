@@ -116,7 +116,38 @@ async function main() {
   // someone arriving after the winning ball gets a fresh round
   const late = (await post(T + '/join', { name: 'C' })).data;
   assert.equal((await post(T + '/bingo', { playerToken: late.playerToken })).data.ok, false);
+  // automatic drawing in the test room: the winning ball comes by itself while a host is connected
+  const testState = async () => (await fetch(base + T + '/state')).json();
+  const wins = async (p) => (await post(T + '/bingo', { playerToken: p.playerToken })).data.ok;
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  await post(T + '/config', { ...host, pattern: 'any-line', autoSeconds: 1 });
+  await post(T + '/new-round', host);
+  await sleep(1300);
+  assert.equal(await wins(late), true, 'auto draw after new-round');
+  await post(T + '/new-round', host);
+  const joined = (await post(T + '/join', { name: 'D' })).data; // joining must not stop the host's timer
+  await sleep(1300);
+  assert.equal(await wins(joined), true, 'auto draw after a player joins');
   aborter.abort();
+  await sleep(100);
+  assert.equal((await testState()).config.autoSeconds, 0, 'last host gone: automatic drawing off');
+
+  // first host connecting starts the timer, here over the lone player's 5 s one
+  await post(T + '/config', { ...host, autoSeconds: 1 });
+  const early = (await post(T + '/join', { name: 'E' })).data;
+  const again = new AbortController();
+  const events2 = await fetch(base + T + '/events?hostToken=test', { signal: again.signal });
+  events2.body.pipeTo(new WritableStream()).catch(() => {});
+  await sleep(1300);
+  assert.equal(await wins(early), true, 'auto draw when the first host connects');
+  again.abort();
+  await sleep(100);
+
+  // alone, a player still gets the ball (after 5 s)
+  const lone = (await post(T + '/join', { name: 'F' })).data;
+  assert.equal((await testState()).hosted, false);
+  await sleep(5300);
+  assert.equal(await wins(lone), true, 'lone player gets the ball');
 
   console.log('smoke test OK - room', code, 'winner after', state.winners[0].atBall, 'balls');
   server.close(); server.closeAllConnections();

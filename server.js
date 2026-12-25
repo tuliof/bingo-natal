@@ -148,11 +148,13 @@ function testRound(room) {
   room.called = need.slice(1);
   room.status = 'playing';
   broadcast(room);
+  scheduleAuto(room);
 }
 // Alone in the test room, nobody can press "draw": the server plays the host.
 function testAutoplay(room) {
+  if (room.hosts) return; // a connected host's own timer (if any) keeps running
   clearTimeout(room.timer);
-  if (!room.hosts) room.timer = setTimeout(() => { if (!room.hosts) drawBall(room); }, 5000);
+  room.timer = setTimeout(() => { if (!room.hosts) drawBall(room); }, 5000);
 }
 function newRound(room) {
   room.called = [];
@@ -256,9 +258,13 @@ async function handle(req, res) {
       res.write(`data: ${JSON.stringify(publicState(room))}\n\n`);
       room.listeners.add(res);
       const hosting = url.searchParams.get('hostToken') === room.hostToken;
-      if (hosting && room.hosts++ === 0 && room.test) { clearTimeout(room.timer); broadcast(room); }
+      if (hosting && room.hosts++ === 0 && room.test) { clearTimeout(room.timer); broadcast(room); scheduleAuto(room); }
       const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch {} }, 25000);
-      req.on('close', () => { clearInterval(ping); room.listeners.delete(res); if (hosting) room.hosts--; });
+      req.on('close', () => {
+        clearInterval(ping); room.listeners.delete(res);
+        // the last host left the test room: stop automatic drawing, or a forgotten room draws forever
+        if (hosting && --room.hosts === 0 && room.test) { room.config = { ...room.config, autoSeconds: 0 }; clearTimeout(room.timer); }
+      });
       return;
     }
 
