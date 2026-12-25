@@ -18,7 +18,7 @@ async function main() {
   await new Promise(r => upstream.listen(0, r));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bingo-tts-'));
   fs.writeFileSync(path.join(dir, 'key'), 'secret\n');
-  Object.assign(process.env, { TTS_BASE_URL: `http://127.0.0.1:${upstream.address().port}`, TTS_API_KEY_FILE: path.join(dir, 'key'), TTS_VOICE_PT: 'pt-voice', TTS_CACHE_DIR: dir });
+  Object.assign(process.env, { TTS_BASE_URL: `http://127.0.0.1:${upstream.address().port}`, TTS_API_KEY_FILE: path.join(dir, 'key'), TTS_VOICES_PT: 'pt-voice:Vovô,pt-two', TTS_CACHE_DIR: dir });
   const { server } = require('../server.js');
   const tts = require('../tts.js');
   await new Promise(r => server.listen(0, r));
@@ -31,6 +31,7 @@ async function main() {
   assert.equal(calls[0].auth, 'Bearer secret');
   assert.equal(calls[0].voice, 'pt-voice');
   assert.equal(fs.readdirSync(dir).filter(f => f.endsWith('.mp3')).length, 1);
+  assert.deepEqual(await (await get('/api/voices')).json(), { pt: [], en: [] }); // nothing complete yet
 
   // nothing but the 75 balls in two languages
   for (const p of ['/api/tts/pt/0', '/api/tts/pt/76', '/api/tts/fr/1', '/api/tts/pt/1x', '/api/tts/pt', '/api/tts/pt/1/2']) assert.equal((await get(p)).status, 404, p);
@@ -41,11 +42,20 @@ async function main() {
   fail = true; assert.equal((await get('/api/tts/en/7')).status, 503);
   fail = false; assert.equal(await (await get('/api/tts/en/7')).text(), 'audio:Letter B, number seven.');
 
+  // everything is generated once: 2 pt voices and 1 en voice, joke + cheer, plus plain calls
   await tts.warm();
-  assert.equal(tts.ready(), 150);
-  assert.equal(new Set(calls.map(c => c.input)).size, 150);
-  assert.equal(tts.phrase(75, 'en'), 'Letter O, number seventy-five.');
-  assert.equal(tts.phrase(30, 'pt'), 'Letra I, número trinta.');
+  assert.deepEqual(tts.progress(), { ready: 600, total: 600 });
+  assert.equal(new Set(calls.map(c => c.voice + c.input)).size, 600);
+  for (const c of calls) assert.match(c.input, /(Letra [BINGO], número|Letter [BINGO], number) [\p{L} -]+\.$/u);
+  assert.deepEqual((await (await get('/api/voices')).json()).pt, [{ id: 'pt-voice', label: 'Vovô' }, { id: 'pt-two', label: 'pt-two' }]);
+
+  // calls vary, and always end with the ball; one voice when asked, all of them otherwise
+  const hear = async (q) => { const set = new Set(); for (let i = 0; i < 60; i++) set.add(await (await get('/api/tts/pt/22' + q)).text()); return [...set]; };
+  const one = await hear('?voice=pt-two'), mix = await hear('?voice=nope');
+  assert.equal(one.length, 2);
+  assert.equal(mix.length, 3); // same joke in both voices, two cheers
+  for (const x of mix) assert.ok(x.endsWith('Letra I, número vinte e dois.'), x);
+  assert.equal(calls.length, 601); // 600 + the failed call
   fs.rmSync(dir, { recursive: true }); server.close(); upstream.close(); upstream.closeAllConnections(); server.closeAllConnections();
   console.log('tts test OK');
 }

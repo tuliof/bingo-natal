@@ -16,8 +16,9 @@ services:
       # TTS_BASE_URL: "http://192.168.1.10:8880"
       # TTS_API_KEY: ""
       # TTS_MODEL: "tts-1"
-      # TTS_VOICE_EN: "alloy"
-      # TTS_VOICE_PT: "alloy"
+      # Voices the host can pick, "id:Label" separated by commas.
+      # TTS_VOICES_EN: "alloy:Alloy,nova:Nova"
+      # TTS_VOICES_PT: "alloy:Alloy,nova:Nova"
       # TTS_CACHE_DIR: "/cache"   # mount a volume here to keep the clips
       # TTS_FORMAT: "mp3"
       # TTS_SPEED: "1"

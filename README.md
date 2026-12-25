@@ -52,8 +52,7 @@ To use a local TTS with a better voice, configure it via environment variables â
 | `TTS_API_KEY` | `sk-...` | empty |
 | `TTS_MODEL` | `tts-1` / `kokoro` | `tts-1` |
 | `TTS_API_KEY_FILE` | `/run/secrets/tts_key` | empty; used instead of `TTS_API_KEY` |
-| `TTS_VOICE` | `alloy` / your model's voice | `alloy` |
-| `TTS_VOICE_EN`, `TTS_VOICE_PT` | voice per language | `TTS_VOICE` |
+| `TTS_VOICES_EN`, `TTS_VOICES_PT` | `alloy:Alloy,nova:Nova` (`id:Label`) | `alloy` |
 | `TTS_CACHE_DIR` | `/cache` | empty = keep clips in memory only |
 | `TTS_FORMAT` | `mp3`, `wav`, `opus` | `mp3` |
 | `TTS_SPEED` | `0.95` | `1` |
@@ -61,9 +60,12 @@ To use a local TTS with a better voice, configure it via environment variables â
 The server calls `POST {TTS_BASE_URL}/v1/audio/speech` in the OpenAI API format
 (LiteLLM, Kokoro-FastAPI, openedai-speech, LocalAI and similar speak it).
 The API key stays on the server and never reaches any browser. Browsers can only request
-`GET /api/tts/{en|pt}/{1-75}`, never free text. All 150 clips are generated once in the
-background at startup and cached, so a slow TTS server is fine; `/healthz` shows progress
-in `ttsClips`.
+`GET /api/tts/{en|pt}/{1-75}?voice=id`, never free text.
+
+The calls live in `calls.js`: one joke per ball plus cheers that fit any ball, always ending
+with the plain "Letter G, number fifty-two". Each voice records both, and the server picks
+one at random. Clips are generated once in the background and cached (150 per voice), so a slow TTS server is fine: plain calls come first, and a voice shows
+up in the host's list when it is complete. `/healthz` shows progress in `ttsClips`.
 If TTS is unconfigured, down, or errors, the host screen automatically falls back
 to the browser voice â€” the game never goes silent because of it.
 

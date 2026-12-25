@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#14294f">
 <title>Christmas Bingo</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎄%3C/text%3E%3C/svg%3E">
-<link rel="preload" href="/public/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/public/lilita-one.woff2?v=2" as="font" type="font/woff2" crossorigin>
 <style>
-  @font-face{font-family:Lilita;src:url(/public/lilita-one.woff2) format('woff2');font-display:swap}
+  @font-face{font-family:Lilita;src:url(/public/lilita-one.woff2?v=2) format('woff2');font-display:swap}
   :root{--night:#14294f;--dusk:#40699b;--snow:#f5f9ff;--ink:#17294a;--soft:#51658a;--red:#c8142f;--gold:#ffd166;--line:#cddaec;
     --B:#cf1b36;--I:#1d66c2;--N:#137a48;--G:#b06a00;--O:#7a3aaf;--display:Lilita,"Arial Rounded MT Bold",system-ui,sans-serif}
   *{box-sizing:border-box}
@@ -127,6 +127,7 @@
         <option value="0" selected data-i18n="autoManual"></option><option value="8" data-i18n="auto8"></option><option value="12" data-i18n="auto12"></option>
         <option value="20" data-i18n="auto20"></option><option value="30" data-i18n="auto30"></option></select></label>
       <label class="check"><input type="checkbox" id="cfg-voice" checked> <span data-i18n="voiceLabel"></span></label>
+      <label class="voice hidden"><span data-i18n="voicePick">Voice</span><select></select></label>
       <button class="main" id="btn-create" data-i18n="create">Create room</button>
     </div>
     <div class="paper">
@@ -173,6 +174,7 @@
           <option value="0" data-i18n="autoManual"></option><option value="8" data-i18n="auto8"></option><option value="12" data-i18n="auto12"></option>
           <option value="20" data-i18n="auto20"></option><option value="30" data-i18n="auto30"></option></select></label>
       </div>
+      <label class="voice hidden"><span data-i18n="voicePick">Voice</span><select></select></label>
       <div class="row"><button class="quiet" id="btn-new-round" data-i18n="newRound">New round</button></div>
     </details>
   </section>
@@ -197,7 +199,7 @@ const STRINGS = {
     patDiag:'Diagonal only', patCorners:'Four corners', patFull:'Full card',
     autoDraw:'Drawing', autoManual:'When I press the button', auto8:'Every 8 seconds', auto12:'Every 12 seconds',
     auto20:'Every 20 seconds', auto30:'Every 30 seconds',
-    soundOn:'🔊 Tap to turn the sound on', voiceLabel:'Call the balls out loud on this device', create:'Create room',
+    soundOn:'🔊 Tap to turn the sound on', voicePick:'Voice', voiceMix:'Surprise me, a different one each ball', voiceLabel:'Call the balls out loud on this device', create:'Create room',
     joinRoom:'Join a room', roomCode:'Room code', join:'Join', room:'Room', yourName:'Your name',
     namePh:'What should we call you when you win?', getCard:'Get my card',
     scanQr:'Point your phone camera here, or type the code',
@@ -218,7 +220,7 @@ const STRINGS = {
     patDiag:'Só diagonal', patCorners:'Quatro cantos', patFull:'Cartela cheia',
     autoDraw:'Sorteio', autoManual:'Quando eu apertar o botão', auto8:'A cada 8 segundos', auto12:'A cada 12 segundos',
     auto20:'A cada 20 segundos', auto30:'A cada 30 segundos',
-    soundOn:'🔊 Toque para ligar o som', voiceLabel:'Cantar as pedras em voz alta neste aparelho', create:'Criar sala',
+    soundOn:'🔊 Toque para ligar o som', voicePick:'Voz', voiceMix:'Surpresa, uma diferente a cada pedra', voiceLabel:'Cantar as pedras em voz alta neste aparelho', create:'Criar sala',
     joinRoom:'Entrar numa sala', roomCode:'Código da sala', join:'Entrar', room:'Sala', yourName:'Seu nome',
     namePh:'Como vão te chamar quando você ganhar?', getCard:'Pegar minha cartela',
     scanQr:'Aponta a câmera do celular aqui, ou digita o código',
@@ -243,7 +245,7 @@ function applyLang(){
   document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
   $('lang-en').setAttribute('aria-pressed', lang==='en'); $('lang-pt').setAttribute('aria-pressed', lang==='pt');
   if (myCard) drawCard();
-  render();
+  renderVoices(); render();
 }
 $('lang-en').onclick = () => { lang='en'; localStorage.setItem('bingo-lang',lang); applyLang(); };
 $('lang-pt').onclick = () => { lang='pt'; localStorage.setItem('bingo-lang',lang); applyLang(); };
@@ -288,13 +290,13 @@ async function playClip(blob){
   try { await player.play(); $('btn-sound').classList.add('hidden'); }
   catch(e) { if (e.name === 'NotAllowedError'){ audioUnlocked = false; $('btn-sound').classList.remove('hidden'); } else if (e.name !== 'AbortError') throw e; }
 }
-async function speakBall(ball){
-  if (!voiceOn) return;
+async function speakBall(ball, preview){
+  if (!voiceOn && !preview) return;
   const seq = ++speakSeq; // a newer ball cancels this one
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   // Server voice first; any failure or delay falls back to the browser voice.
   try {
-    const r = await fetch(`/api/tts/${lang}/${ball}`, {signal: AbortSignal.timeout(3000)});
+    const r = await fetch(`/api/tts/${lang}/${ball}?voice=${encodeURIComponent(voiceId())}`, {signal: AbortSignal.timeout(3000)});
     if (r.ok){
       const blob = await r.blob();
       if (seq === speakSeq) await playClip(blob);
@@ -304,6 +306,22 @@ async function speakBall(ball){
   if (seq !== speakSeq || !('speechSynthesis' in window)) return;
   const u = new SpeechSynthesisUtterance(`${letter(ball)} ${ball}`); u.lang = t('voiceLang'); u.rate = 0.95;
   speechSynthesis.speak(u);
+}
+// Voice choice: per device and per language. Changing it plays a sample.
+let voices = {};
+const voiceId = () => localStorage.getItem('bingo-voice-'+lang) || '';
+function renderVoices(){
+  const list = voices[lang] || [];
+  document.querySelectorAll('.voice').forEach(el => {
+    el.classList.toggle('hidden', !list.length);
+    const sel = el.querySelector('select');
+    sel.replaceChildren(new Option(t('voiceMix'), ''), ...list.map(v => new Option(v.label, v.id)));
+    sel.value = list.some(v => v.id === voiceId()) ? voiceId() : '';
+    sel.onchange = () => { localStorage.setItem('bingo-voice-'+lang, sel.value); renderVoices(); speakBall(22, true); };
+  });
+}
+async function loadVoices(){
+  try { voices = await (await fetch('/api/voices')).json(); renderVoices(); } catch(e) { /* keep the default */ }
 }
 function playersHtml(el){
   el.innerHTML = state.players.map(p => `<span class="chip">${escapeHtml(p.name)}${p.wins?` 🏆${p.wins>1?p.wins:''}`:''}</span>`).join('');
@@ -431,6 +449,7 @@ $('btn-new-round').onclick = () => { if (confirm(t('newRoundConfirm'))) hostApi(
 $('host-cfg-pattern').onchange = $('host-cfg-auto').onchange = () => hostApi('config', {pattern:$('host-cfg-pattern').value, autoSeconds:+$('host-cfg-auto').value});
 
 // ---- boot from URL /r/CODE ----
+loadVoices(); document.querySelector('details').ontoggle = loadVoices; // new voices appear once recorded
 applyLang();
 (function boot(){
   const m = location.pathname.match(/^\/r\/([A-Za-z0-9]{4})/);

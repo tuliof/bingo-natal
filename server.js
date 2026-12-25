@@ -150,17 +150,20 @@ async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
   const parts = url.pathname.split('/').filter(Boolean);
 
-  if (url.pathname === '/healthz') return sendJson(res, 200, { ok: true, rooms: rooms.size, tts: tts.enabled, ttsClips: tts.enabled ? tts.ready() : 0 });
+  if (url.pathname === '/healthz') return sendJson(res, 200, { ok: true, rooms: rooms.size, tts: tts.enabled, ttsClips: tts.enabled ? tts.progress() : null });
 
-  // GET /api/tts/:lang/:ball -> audio calling that ball. 501 when unconfigured, 503 when the
+  // GET /api/voices -> { pt: [{id, label}], en: [...] }, only voices ready to use
+  if (req.method === 'GET' && url.pathname === '/api/voices') return sendJson(res, 200, tts.enabled ? tts.voices() : { pt: [], en: [] });
+
+  // GET /api/tts/:lang/:ball?voice=id -> audio calling that ball, a different joke each time. 501 when unconfigured, 503 when the
   // TTS server fails: the client falls back to speechSynthesis.
   if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'tts') {
     if (!tts.enabled) return sendJson(res, 501, { error: 'tts not configured' });
     const ball = /^\d{1,2}$/.test(parts[3] || '') ? Number(parts[3]) : 0;
     if (parts.length !== 4 || !tts.LANGS.includes(parts[2]) || ball < 1 || ball > 75) return sendJson(res, 404, { error: 'no such ball' });
     let audio;
-    try { audio = await tts.clip(ball, parts[2]); } catch { return sendJson(res, 503, { error: 'tts unavailable' }); }
-    res.writeHead(200, { 'Content-Type': tts.contentType, 'Content-Length': audio.length, 'Cache-Control': 'public, max-age=3600' });
+    try { audio = await tts.call(ball, parts[2], url.searchParams.get('voice')); } catch { return sendJson(res, 503, { error: 'tts unavailable' }); }
+    res.writeHead(200, { 'Content-Type': tts.contentType, 'Content-Length': audio.length, 'Cache-Control': 'no-store' });
     return res.end(audio);
   }
   if (url.pathname === '/' ) return serveStatic(res, 'index.html');
