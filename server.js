@@ -14,13 +14,17 @@ const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
 
 const PATTERNS = ['row', 'column', 'diagonal', 'four-corners', 'full-card', 'any-line'];
 const rooms = new Map(); // code -> room
+// Permanent practice room: everyone is one ball away from winning and the next ball is that one.
+// Its host token is public on purpose (/r/XYZW?host=1).
+const TEST_CODE = 'XYZW';
+const TEST_HOST_TOKEN = 'test';
 
 const rand = (n) => crypto.randomBytes(n).toString('hex');
 function roomCode() {
   const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   let code;
   do { code = Array.from({ length: 4 }, () => chars[crypto.randomInt(chars.length)]).join(''); }
-  while (rooms.has(code));
+  while (rooms.has(code) || code === TEST_CODE);
   return code;
 }
 function shuffled(arr) {
@@ -77,6 +81,7 @@ function publicState(room) {
     })),
     winners: room.winners,
     round: room.round,
+    ...(room.test ? { test: true, hosted: room.hosts > 0 } : {}),
   };
 }
 function broadcast(room) {
@@ -93,11 +98,61 @@ function drawBall(room) {
   if (room.status !== 'playing') return null;
   const remaining = room.deck.filter(n => !room.called.includes(n));
   if (!remaining.length) { room.status = 'finished'; broadcast(room); return null; }
-  const ball = remaining[crypto.randomInt(remaining.length)];
+  const ball = room.test && remaining.includes(room.test.ball) ? room.test.ball : remaining[crypto.randomInt(remaining.length)];
   room.called.push(ball);
   broadcast(room);
   scheduleAuto(room);
   return ball;
+}
+function newRoom(code, config, hostToken = rand(16)) {
+  const room = {
+    code, hostToken, config,
+    status: 'lobby', called: [], deck: Array.from({ length: 75 }, (_, i) => i + 1),
+    players: new Map(), listeners: new Set(), hosts: 0, winners: [], round: 1, timer: null,
+    createdAt: Date.now(),
+  };
+  rooms.set(code, room);
+  return room;
+}
+function readConfig(body, base) {
+  return {
+    pattern: PATTERNS.includes(body.pattern) ? body.pattern : base.pattern,
+    autoSeconds: body.autoSeconds === undefined ? base.autoSeconds : Math.min(120, Math.max(0, parseInt(body.autoSeconds, 10) || 0)),
+    voice: body.voice === undefined ? base.voice : !!body.voice,
+    showRecent: body.showRecent === undefined ? base.showRecent : !!body.showRecent, // last balls on the players' phones
+  };
+}
+const DEFAULTS = { pattern: 'any-line', autoSeconds: 0, voice: true, showRecent: false };
+function findRoom(code) {
+  if (code === TEST_CODE && !rooms.has(code)) testRound(newRoom(code, { ...DEFAULTS }, TEST_HOST_TOKEN));
+  return rooms.get(code);
+}
+function dealCard(room) {
+  if (!room.test) return makeCard();
+  const { cells, base } = room.test;
+  const taken = new Set(cells.map(i => base[i]));
+  const card = makeCard();
+  for (let c = 0; c < 5; c++) {
+    const pool = shuffled(Array.from({ length: 15 }, (_, i) => c * 15 + i + 1).filter(n => !taken.has(n)));
+    for (let r = 0; r < 5; r++) { const i = r * 5 + c; if (i !== 12) card[i] = cells.includes(i) ? base[i] : pool.pop(); }
+  }
+  return card;
+}
+function testRound(room) {
+  const options = patternCells(room.config.pattern);
+  const cells = options[crypto.randomInt(options.length)];
+  const base = makeCard();
+  const need = shuffled(cells.filter(i => base[i] !== 0).map(i => base[i]));
+  room.test = { cells, base, ball: need[0] };
+  newRound(room);
+  room.called = need.slice(1);
+  room.status = 'playing';
+  broadcast(room);
+}
+// Alone in the test room, nobody can press "draw": the server plays the host.
+function testAutoplay(room) {
+  clearTimeout(room.timer);
+  if (!room.hosts) room.timer = setTimeout(() => { if (!room.hosts) drawBall(room); }, 5000);
 }
 function newRound(room) {
   room.called = [];
@@ -106,7 +161,7 @@ function newRound(room) {
   room.round += 1;
   room.status = 'lobby';
   for (const p of room.players.values()) {
-    p.card = makeCard(); p.cardCode = rand(2).toUpperCase();
+    p.card = dealCard(room); p.cardCode = rand(2).toUpperCase();
   }
   clearTimeout(room.timer);
   broadcast(room);
@@ -175,24 +230,13 @@ async function handle(req, res) {
   // POST /api/rooms  {pattern, autoSeconds, voice}
   if (req.method === 'POST' && url.pathname === '/api/rooms') {
     const body = await readBody(req);
-    const config = {
-      pattern: PATTERNS.includes(body.pattern) ? body.pattern : 'any-line',
-      autoSeconds: Math.min(120, Math.max(0, parseInt(body.autoSeconds, 10) || 0)),
-      voice: body.voice !== false,
-    };
-    const room = {
-      code: roomCode(), hostToken: rand(16), config,
-      status: 'lobby', called: [], deck: Array.from({ length: 75 }, (_, i) => i + 1),
-      players: new Map(), listeners: new Set(), winners: [], round: 1, timer: null,
-      createdAt: Date.now(),
-    };
-    rooms.set(room.code, room);
+    const room = newRoom(roomCode(), readConfig(body, DEFAULTS));
     return sendJson(res, 201, { code: room.code, hostToken: room.hostToken, joinUrl: `${baseUrl(req)}/r/${room.code}` });
   }
 
   // /api/rooms/:code/...
   if (parts[0] === 'api' && parts[1] === 'rooms' && parts[2]) {
-    const room = rooms.get(parts[2].toUpperCase());
+    const room = findRoom(parts[2].toUpperCase());
     if (!room) return sendJson(res, 404, { error: 'room not found' });
     const action = parts[3];
     const body = req.method === 'POST' ? await readBody(req) : {};
@@ -211,18 +255,26 @@ async function handle(req, res) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
       res.write(`data: ${JSON.stringify(publicState(room))}\n\n`);
       room.listeners.add(res);
+      const hosting = url.searchParams.get('hostToken') === room.hostToken;
+      if (hosting && room.hosts++ === 0 && room.test) { clearTimeout(room.timer); broadcast(room); }
       const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch {} }, 25000);
-      req.on('close', () => { clearInterval(ping); room.listeners.delete(res); });
+      req.on('close', () => { clearInterval(ping); room.listeners.delete(res); if (hosting) room.hosts--; });
       return;
     }
 
     if (req.method === 'POST' && action === 'join') {
       // reconnect with existing token
       if (player) { player.connected = true; broadcast(room); return sendJson(res, 200, { playerId: player.id, playerToken: player.token, card: player.card, cardCode: player.cardCode, name: player.name }); }
+      if (room.test) {
+        if (!room.listeners.size) room.players.clear();
+        else if (room.players.size >= 20) room.players.delete(room.players.keys().next().value);
+        if (room.called.includes(room.test.ball)) testRound(room);
+        testAutoplay(room);
+      }
       const name = String(body.name || '').trim().slice(0, 24) || 'Player';
       const p = {
         id: rand(4), token: rand(16), name, connected: true,
-        card: makeCard(), cardCode: rand(2).toUpperCase(), wins: 0,
+        card: dealCard(room), cardCode: rand(2).toUpperCase(), wins: 0,
       };
       room.players.set(p.id, p);
       broadcast(room);
@@ -246,9 +298,9 @@ async function handle(req, res) {
     if (req.method === 'POST' && ['start', 'draw', 'pause', 'resume', 'config', 'new-round', 'kick', 'hold'].includes(action)) {
       if (!isHost) return sendJson(res, 403, { error: 'host only' });
       if (action === 'config') {
-        if (PATTERNS.includes(body.pattern)) room.config.pattern = body.pattern;
-        if (body.autoSeconds !== undefined) room.config.autoSeconds = Math.min(120, Math.max(0, parseInt(body.autoSeconds, 10) || 0));
-        if (body.voice !== undefined) room.config.voice = !!body.voice;
+        const before = room.config.pattern;
+        room.config = readConfig(body, room.config);
+        if (room.test && room.config.pattern !== before) testRound(room);
         broadcast(room); scheduleAuto(room);
       }
       if (action === 'start') {
@@ -259,7 +311,7 @@ async function handle(req, res) {
       if (action === 'resume') { if (room.status === 'paused') { room.status = 'playing'; broadcast(room); scheduleAuto(room); } }
       // the caller is still talking about this ball: next automatic draw in body.ms
       if (action === 'hold' && body.ball === room.called[room.called.length - 1]) scheduleAuto(room, Math.min(12000, Math.max(0, Number(body.ms) || 0)));
-      if (action === 'new-round') newRound(room);
+      if (action === 'new-round') { if (room.test) testRound(room); else newRound(room); }
       if (action === 'kick' && body.playerId) { room.players.delete(body.playerId); broadcast(room); }
       return sendJson(res, 200, publicState(room));
     }

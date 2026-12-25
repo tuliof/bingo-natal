@@ -21,6 +21,12 @@ browser language, remembered per device).
    (next winner) or start a new round with fresh cards.
 7. If a phone reloads or drops, the player reconnects to the same card (token in localStorage).
 
+## Test room
+
+Room `XYZW` always exists: everyone who joins is one ball away from winning, and the next ball
+is always that one. Open `/r/XYZW?host=1` for the host screen, or join alone and the ball is
+drawn after 5 seconds.
+
 ## Run with Docker
 
 ```bash

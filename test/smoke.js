@@ -89,7 +89,36 @@ async function main() {
   assert.equal(await count(), 2);
   await post(`/api/rooms/${code}/pause`, { hostToken });
 
+  // recent balls are hidden from players unless the host turns them on
+  assert.equal(state.config.showRecent, false);
+  assert.equal((await post(`/api/rooms/${code}/config`, { hostToken, showRecent: true })).data.config.showRecent, true);
+
+  // test room: with every pattern, all players win on the very next ball, round after round
+  const T = '/api/rooms/XYZW', host = { hostToken: 'test' };
+  const aborter = new AbortController();
+  const events = await fetch(base + T + '/events?hostToken=test', { signal: aborter.signal });
+  events.body.pipeTo(new WritableStream()).catch(() => {}); // keep reading, or fetch drops the host connection
+  for (const pattern of ['any-line', 'row', 'column', 'diagonal', 'four-corners', 'full-card']) {
+    await post(T + '/config', { ...host, pattern });
+    for (let k = 0; k < 10; k++) {
+      await post(T + '/new-round', host);
+      const two = [await post(T + '/join', { name: 'A' }), await post(T + '/join', { name: 'B' })].map(r => r.data);
+      for (const p of two) {
+        assert.equal(new Set(p.card).size, 25);
+        p.card.forEach((n, i) => { if (n) assert.equal(Math.floor((n - 1) / 15), i % 5); });
+        assert.equal((await post(T + '/bingo', { playerToken: p.playerToken })).data.ok, false);
+      }
+      await post(T + '/draw', host);
+      for (const p of two) assert.equal((await post(T + '/bingo', { playerToken: p.playerToken })).data.ok, true, pattern);
+    }
+  }
+  assert.equal((await (await fetch(base + T + '/state')).json()).hosted, true);
+  // someone arriving after the winning ball gets a fresh round
+  const late = (await post(T + '/join', { name: 'C' })).data;
+  assert.equal((await post(T + '/bingo', { playerToken: late.playerToken })).data.ok, false);
+  aborter.abort();
+
   console.log('smoke test OK - room', code, 'winner after', state.winners[0].atBall, 'balls');
-  server.close();
+  server.close(); server.closeAllConnections();
 }
 main().catch(e => { console.error(e); process.exit(1); });

@@ -73,11 +73,12 @@
   #host-lobby p{margin:0 0 4px} #host-lobby .players{margin:0 0 14px}
   details{margin:12px 0;color:var(--ink)} summary{cursor:pointer;font-weight:700} details .row:first-of-type{margin-top:12px}
 
-  /* PLAYER: the whole card always fits the screen, no scrolling. 238px = everything but the card. */
-  body.playing{overflow:hidden} body.playing header h1{display:none} body.playing .sky svg{height:max(0px,calc((100dvh - 238px - 100vw)*.9));max-height:26vh}
+  /* PLAYER: the whole card always fits the screen, no scrolling. --rest = everything but the card. */
+  body.playing{overflow:hidden} body.playing header h1{display:none} body.playing .sky svg{height:max(0px,calc((100dvh - 210px - 100vw)*.9));max-height:26vh}
   body.playing header{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top))}
-  #view-player{--cell:min(92px,calc((100vw - 60px)/5),calc((100dvh - 238px - env(safe-area-inset-top) - env(safe-area-inset-bottom))/5.6));
+  #view-player{--rest:184px;--cell:min(92px,calc((100vw - 60px)/5),calc((100dvh - var(--rest) - env(safe-area-inset-top) - env(safe-area-inset-bottom))/5.6));
     display:grid;gap:8px;justify-content:center;grid-template-columns:min(100%,calc(var(--cell)*5 + 36px));justify-items:stretch}
+  #view-player.recent{--rest:238px}
   .who{height:28px;display:flex;align-items:center;gap:8px;padding-right:76px;font-size:14px;white-space:nowrap;overflow:hidden}
   .who b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis} .who>span{flex:none;opacity:.85}
   @media (max-width:350px){.now .mini{font-size:13px;padding:5px 7px} .now .bauble{font-size:20px;padding:0 11px} #player-count{display:none}}
@@ -136,6 +137,7 @@
         <option value="0" selected data-i18n="autoManual"></option><option value="3" data-secs="3"></option><option value="4" data-secs="4"></option><option value="5" data-secs="5"></option><option value="6" data-secs="6"></option><option value="8" data-secs="8"></option><option value="10" data-secs="10"></option><option value="15" data-secs="15"></option><option value="20" data-secs="20"></option><option value="30" data-secs="30"></option></select></label>
       <label class="check"><input type="checkbox" id="cfg-voice" checked> <span data-i18n="voiceLabel"></span></label>
       <label class="voice hidden"><span data-i18n="voicePick">Voice</span><select></select></label>
+      <label class="check"><input type="checkbox" id="cfg-recent"> <span data-i18n="showRecent"></span></label>
       <button class="main" id="btn-create" data-i18n="create">Create room</button>
     </div>
     <div class="paper">
@@ -150,6 +152,7 @@
       <h2><span data-i18n="room">Room</span> <span id="join-room-code"></span></h2>
       <label><span data-i18n="yourName">Your name</span><input id="join-name" maxlength="24" autocomplete="given-name" data-i18n-ph="namePh"></label>
       <button class="main" id="btn-join" data-i18n="getCard">Get my card</button>
+      <button class="quiet hidden" id="btn-test-host" data-i18n="testHost" style="width:100%;margin-top:10px"></button>
       <p id="join-error" role="alert"></p>
     </div>
   </section>
@@ -182,6 +185,7 @@
           <option value="0" data-i18n="autoManual"></option><option value="3" data-secs="3"></option><option value="4" data-secs="4"></option><option value="5" data-secs="5"></option><option value="6" data-secs="6"></option><option value="8" data-secs="8"></option><option value="10" data-secs="10"></option><option value="15" data-secs="15"></option><option value="20" data-secs="20"></option><option value="30" data-secs="30"></option></select></label>
       </div>
       <label class="voice hidden"><span data-i18n="voicePick">Voice</span><select></select></label>
+      <label class="check"><input type="checkbox" id="host-cfg-recent"> <span data-i18n="showRecent"></span></label>
       <div class="row"><button class="quiet" id="btn-new-round" data-i18n="newRound">New round</button></div>
     </details>
   </section>
@@ -210,7 +214,7 @@ const STRINGS = {
     patDiag:'Diagonal only', patCorners:'Four corners', patFull:'Full card',
     autoDraw:'Drawing', autoManual:'When I press the button',
     everySecs:n=>`Every ${n} seconds`,
-    soundOn:'🔊 Tap to turn the sound on', voicePick:'Voice', voiceMix:'Surprise me, a different one each ball', voiceLabel:'Call the balls out loud on this device', create:'Create room',
+    soundOn:'🔊 Tap to turn the sound on', voicePick:'Voice', showRecent:'Show the latest balls on the players\' phones', testHost:'Open as the host screen (test room)', voiceMix:'Surprise me, a different one each ball', voiceLabel:'Call the balls out loud on this device', create:'Create room',
     joinRoom:'Join a room', roomCode:'Room code', join:'Join', room:'Room', yourName:'Your name',
     namePh:'What should we call you when you win?', getCard:'Get my card',
     scanQr:'Point your phone camera here, or type the code',
@@ -231,7 +235,7 @@ const STRINGS = {
     patDiag:'Só diagonal', patCorners:'Quatro cantos', patFull:'Cartela cheia',
     autoDraw:'Sorteio', autoManual:'Quando eu apertar o botão',
     everySecs:n=>`A cada ${n} segundos`,
-    soundOn:'🔊 Toque para ligar o som', voicePick:'Voz', voiceMix:'Surpresa, uma diferente a cada pedra', voiceLabel:'Cantar as pedras em voz alta neste aparelho', create:'Criar sala',
+    soundOn:'🔊 Toque para ligar o som', voicePick:'Voz', showRecent:'Mostrar as últimas pedras no celular dos jogadores', testHost:'Abrir como host (sala de teste)', voiceMix:'Surpresa, uma diferente a cada pedra', voiceLabel:'Cantar as pedras em voz alta neste aparelho', create:'Criar sala',
     joinRoom:'Entrar numa sala', roomCode:'Código da sala', join:'Entrar', room:'Sala', yourName:'Seu nome',
     namePh:'Como vão te chamar quando você ganhar?', getCard:'Pegar minha cartela',
     scanQr:'Aponta a câmera do celular aqui, ou digita o código',
@@ -274,7 +278,7 @@ async function api(path, body){
   return data;
 }
 function connect(code){
-  const es = new EventSource(`/api/rooms/${code}/events`);
+  const es = new EventSource(`/api/rooms/${code}/events${role==='host' ? '?hostToken='+hostToken : ''}`);
   es.onmessage = e => { state = JSON.parse(e.data); render(); };
   es.onerror = () => { /* EventSource reconnects on its own */ };
 }
@@ -386,7 +390,7 @@ function celebrate(winner){
   word.onanimationend = () => { word.className = 'groove'; };
   $('party').classList.remove('hidden');
   confetti(8000);
-  if (role === 'host') victorySound();
+  if (role === 'host' || (state.test && !state.hosted)) victorySound();
   if (navigator.vibrate) navigator.vibrate(mine ? [120,60,120,60,500] : 200);
 }
 $('party').onclick = closeParty;
@@ -437,7 +441,7 @@ function render(){
     playersHtml($('host-players')); playersHtml($('host-players-game'));
     $('btn-start').disabled = state.players.length === 0;
     $('host-pattern').textContent = patternLabel(state.config.pattern);
-    $('host-cfg-pattern').value = state.config.pattern; $('host-cfg-auto').value = state.config.autoSeconds;
+    $('host-cfg-pattern').value = state.config.pattern; $('host-cfg-auto').value = state.config.autoSeconds; $('host-cfg-recent').checked = state.config.showRecent;
     $('host-round').textContent = state.round;
     $('called-count').textContent = state.called.length;
     $('ball-letter').textContent = last ? letter(last) : ''; $('ball-num').textContent = last || '?';
@@ -458,10 +462,18 @@ function render(){
     const lobby = state.status === 'lobby';
     $('btn-bingo').disabled = lobby;
     $('player-count').textContent = t('inRoom')(state.players.length);
-    $('player-now').innerHTML = lobby ? `<b>${t('waitingStart')}</b>`
-      : state.winners.length && state.status === 'paused' ? winnerHtml()
+    // The strip above the card only exists when the host lets players see the latest balls.
+    const recent = state.config.showRecent, won = state.winners.length && state.status === 'paused';
+    $('view-player').classList.toggle('recent', recent); $('player-now').classList.toggle('hidden', !recent);
+    $('player-now').innerHTML = !recent ? '' : won ? winnerHtml()
       : last ? `<span class="bauble ${letter(last)}">${letter(last)} ${last}</span>` + state.called.slice(-5,-1).reverse().map(miniHtml).join('') : '';
-    if (!msgTimer) $('player-msg').textContent = `${t('winsWith')}: ${patternLabel(state.config.pattern)}`;
+    if (!msgTimer) $('player-msg').textContent = lobby ? t('waitingStart')
+      : won && !recent ? `${t('bingoOf')} ${state.winners.map(w=>w.name).join(', ')} 🎉` : `${t('winsWith')}: ${patternLabel(state.config.pattern)}`;
+    // alone in the test room, this device also plays the host's sounds
+    if (state.test && !state.hosted){
+      if (lastShown === null) lastShown = last;
+      else if (last !== lastShown && !state.winners.length){ lastShown = last; if (state.called.length > 1) speakBall(last); }
+    }
     const me = state.players.find(p=>p.id===localStorage.getItem('bingo-player-id-'+roomCode));
     // new round: card changed on the server, fetch it again
     if (me && me.cardCode !== cardCode) rejoin();
@@ -495,7 +507,7 @@ $('player-card').onclick = e => {
 
 // ---- home ----
 $('btn-create').onclick = async () => {
-  const data = await api('/api/rooms', {pattern:$('cfg-pattern').value, autoSeconds:+$('cfg-auto').value, voice:$('cfg-voice').checked});
+  const data = await api('/api/rooms', {pattern:$('cfg-pattern').value, autoSeconds:+$('cfg-auto').value, voice:$('cfg-voice').checked, showRecent:$('cfg-recent').checked});
   role='host'; roomCode=data.code; hostToken=data.hostToken;
   localStorage.setItem('bingo-host-'+roomCode, hostToken);
   history.replaceState(null,'','/r/'+roomCode+'?host=1');
@@ -514,6 +526,7 @@ $('btn-join').onclick = async () => {
   try {
     const saved = localStorage.getItem('bingo-player-'+roomCode);
     const data = await api(`/api/rooms/${roomCode}/join`, {name:$('join-name').value, playerToken: saved || undefined});
+    localStorage.setItem('bingo-name', data.name);
     role='player'; playerToken=data.playerToken;
     localStorage.setItem('bingo-player-'+roomCode, playerToken);
     localStorage.setItem('bingo-player-id-'+roomCode, data.playerId);
@@ -536,7 +549,7 @@ $('btn-sound').onclick = () => speakBall(state.lastBall);
 $('btn-draw').onclick = () => hostApi('draw');
 $('btn-pause').onclick = () => hostApi(state.status === 'paused' ? 'resume' : 'pause');
 $('btn-new-round').onclick = () => { if (confirm(t('newRoundConfirm'))) hostApi('new-round'); };
-$('host-cfg-pattern').onchange = $('host-cfg-auto').onchange = () => hostApi('config', {pattern:$('host-cfg-pattern').value, autoSeconds:+$('host-cfg-auto').value});
+$('host-cfg-pattern').onchange = $('host-cfg-auto').onchange = $('host-cfg-recent').onchange = () => hostApi('config', {pattern:$('host-cfg-pattern').value, autoSeconds:+$('host-cfg-auto').value, showRecent:$('host-cfg-recent').checked});
 
 // ---- boot from URL /r/CODE ----
 loadVoices(); document.querySelector('details').ontoggle = loadVoices; // new voices appear once recorded
@@ -545,7 +558,8 @@ applyLang();
   const m = location.pathname.match(/^\/r\/([A-Za-z0-9]{4})/);
   if (!m) return show('home');
   roomCode = m[1].toUpperCase();
-  const savedHost = localStorage.getItem('bingo-host-'+roomCode);
+  const isTest = roomCode === 'XYZW'; // practice room, see server.js
+  const savedHost = isTest ? 'test' : localStorage.getItem('bingo-host-'+roomCode);
   if (new URLSearchParams(location.search).get('host') && savedHost){
     role='host'; hostToken=savedHost;
     $('host-code').textContent = roomCode;
@@ -554,8 +568,11 @@ applyLang();
     show('host'); connect(roomCode);
   } else {
     $('join-room-code').textContent = roomCode;
+    $('join-name').value = localStorage.getItem('bingo-name') || '';
+    $('btn-test-host').classList.toggle('hidden', !isTest);
+    $('btn-test-host').onclick = () => { location.href = '/r/XYZW?host=1'; };
     show('join');
-    if (localStorage.getItem('bingo-player-'+roomCode)) $('btn-join').click(); // reconnect directly
+    if (!isTest && localStorage.getItem('bingo-player-'+roomCode)) $('btn-join').click(); // reconnect directly
   }
 })();
 </script>
