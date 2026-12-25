@@ -38,6 +38,10 @@
   .cell.free{background:var(--gold);color:#231a00;font-size:15px;text-align:center}
   .winner{background:var(--gold);color:#231a00;border-radius:16px;padding:18px;text-align:center;font-size:clamp(22px,5vw,36px);font-weight:900;margin:14px 0}
   .hidden{display:none!important}
+  .langs{display:flex;justify-content:flex-end;gap:6px}
+  .langs button{width:auto;min-width:0;margin:0;padding:6px 9px;font-size:12px;line-height:1;border-radius:8px}
+  .topbar{position:sticky;top:0;z-index:5;padding:8px 0;margin:0}
+  .topbar button{margin:0;box-shadow:0 4px 14px rgba(0,0,0,.45)}
   .big{width:100%;padding:20px;font-size:24px}
   .status{text-align:center;color:var(--muted)}
   .lastballs{text-align:center;color:var(--muted);font-size:18px}
@@ -45,8 +49,8 @@
 </head>
 <body>
 <div class="wrap">
+  <div class="langs"><button class="secondary" id="lang-en" aria-label="English">EN</button><button class="secondary" id="lang-pt" aria-label="Português">PT</button></div>
   <h1 data-i18n="title">🎄 Christmas Bingo</h1>
-  <p class="status"><button class="secondary" id="lang-en" style="padding:8px 16px">English</button> <button class="secondary" id="lang-pt" style="padding:8px 16px">Português</button></p>
 
   <!-- HOME -->
   <section id="view-home">
@@ -106,6 +110,7 @@
     </div>
     <div class="card hidden" id="host-game">
       <div class="ball"><div class="letter" id="ball-letter">?</div><div class="num" id="ball-num">–</div></div>
+      <p><button class="big hidden" id="btn-sound" data-i18n="soundOn">🔊 Tap to turn the sound on</button></p>
       <p class="lastballs" id="last-balls"></p>
       <div class="row">
         <button id="btn-draw" data-i18n="drawBall">Draw a ball</button>
@@ -138,14 +143,16 @@
 
   <!-- PLAYER -->
   <section id="view-player" class="hidden">
+    <div class="topbar">
+      <button class="big secondary" id="btn-ready">I'm ready ✅</button>
+      <button class="big hidden" id="btn-bingo" style="background:var(--red);color:#fff;font-size:32px">BINGO! 🎉</button>
+    </div>
+    <p class="status" id="player-msg"></p>
     <div id="player-winner"></div>
     <p class="status"><span data-i18n="room">Room</span> <b id="player-room"></b> · <span id="player-name"></span> · <span data-i18n="cardWord">card</span> <b id="player-cardcode"></b></p>
     <p class="lastballs" id="player-last"></p>
     <div class="bingo-card" id="player-card"></div>
     <p class="status"><span data-i18n="tapToMark">Tap the numbers as they are called. Pattern</span>: <span id="player-pattern"></span></p>
-    <p><button class="big secondary" id="btn-ready">I'm ready ✅</button></p>
-    <p><button class="big" id="btn-bingo" style="background:var(--red);color:#fff;font-size:32px">BINGO! 🎉</button></p>
-    <p class="status" id="player-msg"></p>
     <div class="card"><h2 data-i18n="whoPlaying">Who is playing</h2><div class="players" id="player-players"></div></div>
   </section>
 </div>
@@ -162,7 +169,7 @@ const STRINGS = {
     patAnyShort:'Any row/column/diagonal', patRowShort:'Row only', patColShort:'Column only',
     autoDraw:'Auto draw', autoManual:'Manual, I press to draw', auto8:'Every 8 seconds', auto12:'Every 12 seconds',
     auto20:'Every 20 seconds', auto30:'Every 30 seconds', autoShort:'Auto',
-    voiceLabel:'Call the balls out loud (on this device)', create:'Create room',
+    soundOn:'🔊 Tap to turn the sound on', voiceLabel:'Call the balls out loud (on this device)', create:'Create room',
     joinRoom:'Join a room', roomCode:'Room code', join:'Join', room:'Room', yourName:'Your name',
     namePh:'What should we call you when you win?', getCard:'Get my card',
     scanQr:'Point your phone camera at the QR code, or join with the code:',
@@ -187,7 +194,7 @@ const STRINGS = {
     patAnyShort:'Qualquer linha/coluna/diagonal', patRowShort:'Só linha', patColShort:'Só coluna',
     autoDraw:'Sorteio automático', autoManual:'Manual, eu aperto pra sortear', auto8:'A cada 8 segundos', auto12:'A cada 12 segundos',
     auto20:'A cada 20 segundos', auto30:'A cada 30 segundos', autoShort:'Automático',
-    voiceLabel:'Cantar as pedras em voz alta (neste aparelho)', create:'Criar sala',
+    soundOn:'🔊 Toque para ligar o som', voiceLabel:'Cantar as pedras em voz alta (neste aparelho)', create:'Criar sala',
     joinRoom:'Entrar numa sala', roomCode:'Código da sala', join:'Entrar', room:'Sala', yourName:'Seu nome',
     namePh:'Como vão te chamar quando você ganhar?', getCard:'Pegar minha cartela',
     scanQr:'Aponta a câmera do celular pro QR code, ou entra com o código:',
@@ -237,21 +244,40 @@ function connect(code){
   es.onmessage = e => { state = JSON.parse(e.data); render(); };
   es.onerror = () => { /* EventSource reconnects on its own */ };
 }
-let ttsAudio = null, speakSeq = 0;
+// Phones (iOS above all) only let an <audio> element play later on its own if that same
+// element was first played inside a tap. So: one element for the whole game, unlocked by
+// the first tap anywhere, and a button to recover if the browser still refuses.
+const player = new Audio();
+let audioUnlocked = false, speakSeq = 0;
+function silentWav(){
+  const b = new DataView(new ArrayBuffer(844)), str = (o,x) => [...x].forEach((c,i) => b.setUint8(o+i, c.charCodeAt(0)));
+  str(0,'RIFF'); b.setUint32(4,836,true); str(8,'WAVEfmt '); b.setUint32(16,16,true); b.setUint16(20,1,true); b.setUint16(22,1,true);
+  b.setUint32(24,8000,true); b.setUint32(28,16000,true); b.setUint16(32,2,true); b.setUint16(34,16,true); str(36,'data'); b.setUint32(40,800,true);
+  return URL.createObjectURL(new Blob([b.buffer], {type:'audio/wav'}));
+}
+function unlockAudio(){
+  if (audioUnlocked) return;
+  audioUnlocked = true;
+  player.src = silentWav();
+  player.play().catch(e => { if (e.name === 'NotAllowedError') audioUnlocked = false; });
+}
+document.addEventListener('click', unlockAudio, true);
+async function playClip(blob){
+  if (player.src.startsWith('blob:')) URL.revokeObjectURL(player.src);
+  player.src = URL.createObjectURL(blob);
+  try { await player.play(); $('btn-sound').classList.add('hidden'); }
+  catch(e) { if (e.name === 'NotAllowedError'){ audioUnlocked = false; $('btn-sound').classList.remove('hidden'); } else if (e.name !== 'AbortError') throw e; }
+}
 async function speakBall(ball){
   if (!voiceOn) return;
   const seq = ++speakSeq; // a newer ball cancels this one
-  if (ttsAudio) ttsAudio.pause();
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   // Server voice first; any failure or delay falls back to the browser voice.
   try {
     const r = await fetch(`/api/tts/${lang}/${ball}`, {signal: AbortSignal.timeout(3000)});
     if (r.ok){
       const blob = await r.blob();
-      if (seq !== speakSeq) return;
-      if (ttsAudio) URL.revokeObjectURL(ttsAudio.src);
-      ttsAudio = new Audio(URL.createObjectURL(blob));
-      await ttsAudio.play();
+      if (seq === speakSeq) await playClip(blob);
       return;
     }
   } catch(e) { /* fallback below */ }
@@ -289,7 +315,7 @@ function render(){
       $('ball-letter').textContent = letter(state.lastBall);
       $('ball-num').textContent = state.lastBall;
       if (lastSpoken !== state.called.length){ lastSpoken = state.called.length; speakBall(state.lastBall); }
-    } else { $('ball-letter').textContent='?'; $('ball-num').textContent='–'; }
+    } else { lastSpoken = 0; $('ball-letter').textContent='?'; $('ball-num').textContent='–'; }
     $('last-balls').textContent = state.called.slice(-6).map(n=>letter(n)+n).join(' · ');
     $('board').innerHTML = Array.from({length:75},(_,i)=>i+1).map(n =>
       `<div class="${state.called.includes(n)?'called':''} ${n===state.lastBall?'last':''}">${n}</div>`).join('');
@@ -298,6 +324,8 @@ function render(){
     $('btn-draw').disabled = state.status === 'finished';
   }
   if (role === 'player'){
+    const lobby = state.status === 'lobby'; // same spot at the top: "ready" before the game, BINGO during it
+    $('btn-ready').classList.toggle('hidden', !lobby); $('btn-bingo').classList.toggle('hidden', lobby);
     $('player-winner').innerHTML = winnerHtml();
     $('player-pattern').textContent = patternLabel(state.config.pattern);
     $('player-last').textContent = state.lastBall ? `${t('lastBall')}: ${letter(state.lastBall)} ${state.lastBall}` : t('waitingStart');
@@ -374,6 +402,7 @@ $('btn-bingo').onclick = async () => {
 // ---- host controls ----
 const hostApi = (action, extra) => api(`/api/rooms/${roomCode}/${action}`, {hostToken, ...(extra||{})});
 $('btn-start').onclick = () => hostApi('start');
+$('btn-sound').onclick = () => speakBall(state.lastBall);
 $('btn-draw').onclick = () => hostApi('draw');
 $('btn-pause').onclick = () => hostApi('pause');
 $('btn-resume').onclick = () => hostApi('resume');
