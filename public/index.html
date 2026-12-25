@@ -106,7 +106,6 @@
   #party{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:14px;padding:20px;text-align:center;background:radial-gradient(circle,rgba(200,20,47,.93),rgba(20,41,79,.95) 75%);cursor:pointer}
   #confetti{position:fixed;inset:0;width:100%;height:100%;z-index:21;pointer-events:none}
   #party-word{font:400 min(25vw,34dvh)/1 var(--display);color:var(--gold);text-shadow:0 .05em 0 rgba(0,0,0,.35)}
-  #party-word.long{font-size:min(19vw,30dvh)}
   #party-name{font:400 clamp(28px,8vw,72px)/1.1 var(--display);overflow-wrap:anywhere;min-height:1.1em}
   #party-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;min-height:52px}
   .slam{animation:slam .55s cubic-bezier(.2,1.6,.4,1)} @keyframes slam{from{transform:scale(3.2) rotate(-12deg);opacity:0}}
@@ -219,7 +218,7 @@ const STRINGS = {
     startGame:'Start the game', drawBall:'Draw a ball', pause:'Pause', resume:'Resume',
     balls:'balls', roundWord:'round', settings:'Settings',
     newRound:'New round with new cards',
-    nobodyYet:'Nobody has joined yet', bingoOf:'BINGO!', tada:'TA-DA!!!', youWon:'You won!', keepPlaying:'Keep playing',
+    nobodyYet:'Nobody has joined yet', bingoOf:'BINGO!', youWon:'You won!', keepPlaying:'Keep playing',
     waitingStart:'The game is about to start',
     free:'Free', bingoNo:'Not yet, check your card',
     newRoundConfirm:'New round? Everyone gets a new card.', error:'error',
@@ -241,7 +240,7 @@ const STRINGS = {
     balls:'pedras', roundWord:'rodada', settings:'Configuração',
     newRound:'Nova rodada com cartelas novas',
     nobodyYet:'Ninguém entrou ainda', bingoOf:'BINGO!',
-    waitingStart:'O jogo já vai começar', tada:'TA-DA!!!', youWon:'Você ganhou!', keepPlaying:'Continuar o jogo',
+    waitingStart:'O jogo já vai começar', youWon:'Você ganhou!', keepPlaying:'Continuar o jogo',
     free:'Livre', bingoNo:'Ainda não, confere a cartela',
     newRoundConfirm:'Nova rodada? Cartelas novas pra todo mundo.', error:'erro',
     patternLabels:{'any-line':'linha, coluna ou diagonal','row':'linha horizontal','column':'coluna vertical','diagonal':'diagonal','four-corners':'quatro cantos','full-card':'cartela cheia'},
@@ -330,9 +329,9 @@ async function speakBall(ball, preview){
   const u = new SpeechSynthesisUtterance(`${letter(ball)} ${ball}`); u.lang = t('voiceLang'); u.rate = 0.95;
   speechSynthesis.speak(u);
 }
-// ---- victory: TA-DA, music, confetti ----
-const VICTORY = '/public/victory.mp3?v=1';
-let winsSeen = null, partyTimer = null, confettiFrame = 0;
+// ---- victory: music, shout, confetti ----
+const VICTORY = '/public/victory.mp3?v=2';
+let winsSeen = null, confettiFrame = 0;
 async function victorySound(){
   if (!voiceOn) return;
   const seq = ++speakSeq;
@@ -377,21 +376,18 @@ function confetti(ms){
   })(t0);
 }
 function stopConfetti(){ cancelAnimationFrame(confettiFrame); const c = $('confetti'); if (c) c.remove(); }
-function closeParty(){ clearTimeout(partyTimer); $('party').classList.add('hidden'); stopConfetti(); }
+function closeParty(){ $('party').classList.add('hidden'); stopConfetti(); }
 function celebrate(winner){
   const mine = role === 'player' && winner.playerId === localStorage.getItem('bingo-player-id-'+roomCode);
   const word = $('party-word'), name = $('party-name');
   $('party-actions').classList.toggle('hidden', role !== 'host');
-  word.textContent = t('tada'); word.className = 'long slam'; name.textContent = '';
+  word.textContent = 'BINGO!'; name.textContent = mine ? t('youWon') : winner.name;
+  word.className = 'slam'; name.className = 'slam';
+  word.onanimationend = () => { word.className = 'groove'; };
   $('party').classList.remove('hidden');
   confetti(8000);
   if (role === 'host') victorySound();
   if (navigator.vibrate) navigator.vibrate(mine ? [120,60,120,60,500] : 200);
-  clearTimeout(partyTimer);
-  partyTimer = setTimeout(() => {
-    word.textContent = 'BINGO!'; word.className = 'groove';
-    name.textContent = mine ? t('youWon') : winner.name; name.className = 'slam';
-  }, 1500);
 }
 $('party').onclick = closeParty;
 $('btn-party-resume').onclick = () => hostApi('resume');
