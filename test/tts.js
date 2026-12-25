@@ -1,0 +1,52 @@
+'use strict';
+const assert = require('assert');
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+async function main() {
+  const calls = [];
+  let fail = false;
+  const upstream = http.createServer((req, res) => {
+    let d = ''; req.on('data', c => { d += c; }); req.on('end', () => {
+      calls.push({ auth: req.headers.authorization, ...JSON.parse(d) });
+      if (fail) { res.writeHead(500); return res.end(); }
+      res.writeHead(200, { 'Content-Type': 'audio/mpeg' }); res.end('audio:' + JSON.parse(d).input);
+    });
+  });
+  await new Promise(r => upstream.listen(0, r));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bingo-tts-'));
+  fs.writeFileSync(path.join(dir, 'key'), 'secret\n');
+  Object.assign(process.env, { TTS_BASE_URL: `http://127.0.0.1:${upstream.address().port}`, TTS_API_KEY_FILE: path.join(dir, 'key'), TTS_VOICE_PT: 'pt-voice', TTS_CACHE_DIR: dir });
+  const { server } = require('../server.js');
+  const tts = require('../tts.js');
+  await new Promise(r => server.listen(0, r));
+  const get = (p, o) => fetch(`http://127.0.0.1:${server.address().port}${p}`, o);
+
+  // concurrent requests for one ball generate it once, with the key and the language voice
+  const rs = await Promise.all([1, 2, 3].map(() => get('/api/tts/pt/58')));
+  for (const r of rs) { assert.equal(r.status, 200); assert.equal(await r.text(), 'audio:Letra G, número cinquenta e oito.'); }
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].auth, 'Bearer secret');
+  assert.equal(calls[0].voice, 'pt-voice');
+  assert.equal(fs.readdirSync(dir).filter(f => f.endsWith('.mp3')).length, 1);
+
+  // nothing but the 75 balls in two languages
+  for (const p of ['/api/tts/pt/0', '/api/tts/pt/76', '/api/tts/fr/1', '/api/tts/pt/1x', '/api/tts/pt', '/api/tts/pt/1/2']) assert.equal((await get(p)).status, 404, p);
+  assert.equal((await get('/api/tts', { method: 'POST', body: '{"text":"anything"}' })).status, 404);
+  assert.equal(calls.length, 1);
+
+  // a failure is reported and not cached
+  fail = true; assert.equal((await get('/api/tts/en/7')).status, 503);
+  fail = false; assert.equal(await (await get('/api/tts/en/7')).text(), 'audio:Letter B, number seven.');
+
+  await tts.warm();
+  assert.equal(tts.ready(), 150);
+  assert.equal(new Set(calls.map(c => c.input)).size, 150);
+  assert.equal(tts.phrase(75, 'en'), 'Letter O, number seventy-five.');
+  assert.equal(tts.phrase(30, 'pt'), 'Letra I, número trinta.');
+  fs.rmSync(dir, { recursive: true }); server.close(); upstream.close(); upstream.closeAllConnections(); server.closeAllConnections();
+  console.log('tts test OK');
+}
+main().catch(e => { console.error(e); process.exit(1); });

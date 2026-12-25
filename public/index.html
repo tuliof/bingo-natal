@@ -237,23 +237,27 @@ function connect(code){
   es.onmessage = e => { state = JSON.parse(e.data); render(); };
   es.onerror = () => { /* EventSource reconnects on its own */ };
 }
-let ttsAudio = null;
-async function speak(text){
+let ttsAudio = null, speakSeq = 0;
+async function speakBall(ball){
   if (!voiceOn) return;
-  // Try the local TTS configured on the server; any failure falls back to the browser voice.
+  const seq = ++speakSeq; // a newer ball cancels this one
+  if (ttsAudio) ttsAudio.pause();
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  // Server voice first; any failure or delay falls back to the browser voice.
   try {
-    const r = await fetch('/api/tts', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text})});
+    const r = await fetch(`/api/tts/${lang}/${ball}`, {signal: AbortSignal.timeout(3000)});
     if (r.ok){
       const blob = await r.blob();
-      if (ttsAudio) ttsAudio.pause();
+      if (seq !== speakSeq) return;
+      if (ttsAudio) URL.revokeObjectURL(ttsAudio.src);
       ttsAudio = new Audio(URL.createObjectURL(blob));
       await ttsAudio.play();
       return;
     }
   } catch(e) { /* fallback below */ }
-  if (!('speechSynthesis' in window)) return;
-  const u = new SpeechSynthesisUtterance(text); u.lang = t('voiceLang'); u.rate = 0.95;
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
+  if (seq !== speakSeq || !('speechSynthesis' in window)) return;
+  const u = new SpeechSynthesisUtterance(`${letter(ball)} ${ball}`); u.lang = t('voiceLang'); u.rate = 0.95;
+  speechSynthesis.speak(u);
 }
 function playersHtml(el){
   el.innerHTML = state.players.map(p =>
@@ -284,7 +288,7 @@ function render(){
     if (state.lastBall){
       $('ball-letter').textContent = letter(state.lastBall);
       $('ball-num').textContent = state.lastBall;
-      if (lastSpoken !== state.called.length){ lastSpoken = state.called.length; speak(`${letter(state.lastBall)} ${state.lastBall}`); }
+      if (lastSpoken !== state.called.length){ lastSpoken = state.called.length; speakBall(state.lastBall); }
     } else { $('ball-letter').textContent='?'; $('ball-num').textContent='–'; }
     $('last-balls').textContent = state.called.slice(-6).map(n=>letter(n)+n).join(' · ');
     $('board').innerHTML = Array.from({length:75},(_,i)=>i+1).map(n =>

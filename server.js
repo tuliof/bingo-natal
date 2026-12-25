@@ -4,23 +4,13 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const QRCode = require('qrcode');
+const tts = require('./tts.js');
 
 const PORT = process.env.PORT || 3000;
 // Public base URL used in QR codes / join links, e.g. https://bingo.tulio.ca
 // Falls back to the request Host header when unset.
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
 
-// Optional local TTS (OpenAI-compatible /v1/audio/speech, e.g. Kokoro-FastAPI,
-// openedai-speech, LocalAI). When TTS_BASE_URL is unset, the host browser
-// falls back to speechSynthesis. The API key never leaves the server.
-const TTS = {
-  baseUrl: (process.env.TTS_BASE_URL || '').replace(/\/$/, ''),
-  apiKey: process.env.TTS_API_KEY || '',
-  model: process.env.TTS_MODEL || 'tts-1',
-  voice: process.env.TTS_VOICE || 'alloy',
-  format: process.env.TTS_FORMAT || 'mp3',
-  speed: parseFloat(process.env.TTS_SPEED || '1') || 1,
-};
 
 const PATTERNS = ['row', 'column', 'diagonal', 'four-corners', 'full-card', 'any-line'];
 const rooms = new Map(); // code -> room
@@ -160,35 +150,18 @@ async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
   const parts = url.pathname.split('/').filter(Boolean);
 
-  if (url.pathname === '/healthz') return sendJson(res, 200, { ok: true, rooms: rooms.size, tts: !!TTS.baseUrl });
+  if (url.pathname === '/healthz') return sendJson(res, 200, { ok: true, rooms: rooms.size, tts: tts.enabled, ttsClips: tts.enabled ? tts.ready() : 0 });
 
-  // POST /api/tts {text} -> audio from the configured local TTS server.
-  // 501 when unconfigured or on any upstream failure: client falls back to speechSynthesis.
-  if (req.method === 'POST' && url.pathname === '/api/tts') {
-    if (!TTS.baseUrl) return sendJson(res, 501, { error: 'tts not configured' });
-    const body = await readBody(req);
-    const text = String(body.text || '').slice(0, 200).trim();
-    if (!text) return sendJson(res, 400, { error: 'empty text' });
-    try {
-      const upstream = await fetch(`${TTS.baseUrl}/v1/audio/speech`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(TTS.apiKey ? { Authorization: `Bearer ${TTS.apiKey}` } : {}),
-        },
-        body: JSON.stringify({ model: TTS.model, voice: TTS.voice, input: text, response_format: TTS.format, speed: TTS.speed }),
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!upstream.ok) return sendJson(res, 501, { error: `tts responded ${upstream.status}` });
-      const audio = Buffer.from(await upstream.arrayBuffer());
-      res.writeHead(200, {
-        'Content-Type': upstream.headers.get('content-type') || `audio/${TTS.format}`,
-        'Cache-Control': 'no-store',
-      });
-      return res.end(audio);
-    } catch (e) {
-      return sendJson(res, 501, { error: 'tts unavailable' });
-    }
+  // GET /api/tts/:lang/:ball -> audio calling that ball. 501 when unconfigured, 503 when the
+  // TTS server fails: the client falls back to speechSynthesis.
+  if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'tts') {
+    if (!tts.enabled) return sendJson(res, 501, { error: 'tts not configured' });
+    const ball = /^\d{1,2}$/.test(parts[3] || '') ? Number(parts[3]) : 0;
+    if (parts.length !== 4 || !tts.LANGS.includes(parts[2]) || ball < 1 || ball > 75) return sendJson(res, 404, { error: 'no such ball' });
+    let audio;
+    try { audio = await tts.clip(ball, parts[2]); } catch { return sendJson(res, 503, { error: 'tts unavailable' }); }
+    res.writeHead(200, { 'Content-Type': tts.contentType, 'Content-Length': audio.length, 'Cache-Control': 'public, max-age=3600' });
+    return res.end(audio);
   }
   if (url.pathname === '/' ) return serveStatic(res, 'index.html');
   if (parts[0] === 'r' && parts[1]) return serveStatic(res, 'index.html'); // join link /r/CODE
@@ -312,6 +285,7 @@ setInterval(() => {
 }, 3600 * 1000).unref();
 
 if (require.main === module) {
+  tts.warm();
   server.listen(PORT, () => console.log(`bingo-natal listening on port ${PORT}${PUBLIC_URL ? ` (PUBLIC_URL=${PUBLIC_URL})` : ''}`));
 }
 module.exports = { server, rooms, makeCard, hasBingo, letter };
