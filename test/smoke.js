@@ -1,5 +1,6 @@
 'use strict';
 const assert = require('assert');
+const http = require('http');
 process.env.PORT = '0';
 const { server } = require('../server.js');
 
@@ -13,6 +14,14 @@ async function main() {
 
   const health = await (await fetch(base + '/healthz')).json();
   assert.equal(health.ok, true);
+
+  // malformed requests get an answer instead of crashing the process
+  const nullBody = await fetch(base + '/api/rooms', { method: 'POST', body: 'null' });
+  assert.equal(nullBody.status, 201);
+  const badUrl = await new Promise((resolve, reject) => {
+    http.get({ port: server.address().port, path: '//' }, (r) => { r.resume(); resolve(r.statusCode); }).on('error', reject);
+  });
+  assert.equal(badUrl, 400);
 
   const room = await post('/api/rooms', { pattern: 'any-line', autoSeconds: 0 });
   assert.equal(room.status, 201);

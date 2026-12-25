@@ -132,7 +132,13 @@ function readBody(req) {
   return new Promise((resolve) => {
     let data = '';
     req.on('data', c => { data += c; if (data.length > 65536) req.destroy(); });
-    req.on('end', () => { try { resolve(JSON.parse(data || '{}')); } catch { resolve({}); } });
+    req.on('end', () => {
+      let body;
+      try { body = JSON.parse(data); } catch {}
+      // valid JSON can still be null, a number or a string: always hand back an object
+      resolve(body && typeof body === 'object' ? body : {});
+    });
+    req.on('close', () => resolve({})); // aborted or oversized body
   });
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
@@ -150,7 +156,7 @@ function baseUrl(req) {
   return `${proto}://${req.headers.host}`;
 }
 
-const server = http.createServer(async (req, res) => {
+async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
   const parts = url.pathname.split('/').filter(Boolean);
 
@@ -287,6 +293,16 @@ const server = http.createServer(async (req, res) => {
   }
 
   res.writeHead(404); res.end('not found');
+}
+
+// One bad request must never take the process (and every open room) down.
+const server = http.createServer((req, res) => {
+  handle(req, res).catch((e) => {
+    const badUrl = e.code === 'ERR_INVALID_URL';
+    if (!badUrl) console.error('request failed:', e);
+    if (res.headersSent) return res.destroy();
+    sendJson(res, badUrl ? 400 : 500, { error: badUrl ? 'bad request' : 'internal error' });
+  });
 });
 
 // cleanup rooms idle > 12h
