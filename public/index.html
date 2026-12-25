@@ -42,7 +42,7 @@
   input,select{width:100%;padding:12px;border-radius:10px;border:1px solid #9db1cf;background:#fff;color:var(--ink);font-size:17px;margin:4px 0 12px}
   .check{display:flex;gap:8px;align-items:center;margin-bottom:14px} .check input{width:20px;height:20px;margin:0;accent-color:var(--red)}
   .row{display:flex;gap:10px} .row>*{flex:1;min-width:0}
-  .home{display:grid;gap:0 16px;align-items:start}
+  .home{display:grid;gap:0 16px;align-items:start} #btn-back{grid-column:1/-1;margin-top:12px}
   #join-code{text-transform:uppercase;text-align:center;font:400 30px/1 var(--display);letter-spacing:.25em}
   #join-error{color:var(--red);margin:8px 0 0}
 
@@ -72,6 +72,8 @@
   .qr{display:block;margin:6px auto;width:min(230px,34dvh)} .joinurl{color:var(--soft);word-break:break-all;margin:0 0 12px;font-size:14px}
   #host-lobby p{margin:0 0 4px} #host-lobby .players{margin:0 0 14px}
   details{margin:12px 0;color:var(--ink)} summary{cursor:pointer;font-weight:700} details .row:first-of-type{margin-top:12px}
+  @media (max-width:699px){details .row{flex-direction:column;gap:0} details .row>*{flex:none}}
+  @media (max-width:374px){details.paper{padding-left:8px;padding-right:8px} details select{font-size:15px;padding-left:6px;padding-right:6px}}
 
   /* PLAYER: the whole card always fits the screen, no scrolling. --rest = everything but the card. */
   body.playing{overflow:hidden} body.playing header h1{display:none} body.playing .sky svg{height:max(0px,calc((100dvh - 210px - 100vw)*.9));max-height:26vh}
@@ -79,7 +81,7 @@
   #view-player{--rest:184px;--cell:min(92px,calc((100vw - 60px)/5),calc((100dvh - var(--rest) - env(safe-area-inset-top) - env(safe-area-inset-bottom))/5.6));
     display:grid;gap:8px;justify-content:center;grid-template-columns:min(100%,calc(var(--cell)*5 + 36px));justify-items:stretch}
   #view-player.recent{--rest:238px}
-  .who{height:28px;display:flex;align-items:center;gap:8px;padding-right:76px;font-size:14px;white-space:nowrap;overflow:hidden}
+  .who{height:28px;display:flex;align-items:center;gap:8px;padding-right:max(0px,106px - (100vw - 24px - 100%)/2);font-size:14px;white-space:nowrap;overflow:hidden}
   .who b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis} .who>span{flex:none;opacity:.85}
   @media (max-width:350px){.now .mini{font-size:13px;padding:5px 7px} .now .bauble{font-size:20px;padding:0 11px} #player-count{display:none}}
   #btn-bingo{height:56px;padding:0;font-size:32px;box-shadow:0 4px 0 #7f0a1c}
@@ -125,9 +127,10 @@
 </div>
 <div class="wrap">
   <header><h1 data-i18n="title">Christmas Bingo</h1>
-    <div class="langs"><button id="lang-en" aria-label="English">EN</button><button id="lang-pt" aria-label="Português">PT</button></div></header>
+    <div class="langs"><button id="btn-home" class="hidden">🏠</button><button id="lang-en" aria-label="English">EN</button><button id="lang-pt" aria-label="Português">PT</button></div></header>
 
   <section id="view-home" class="home">
+    <button class="main hidden" id="btn-back"></button>
     <div class="paper">
       <h2 data-i18n="createRoom">Create a room</h2>
       <label><span data-i18n="winPattern">How to win</span><select id="cfg-pattern">
@@ -209,6 +212,7 @@ const $ = id => document.getElementById(id);
 // ---- i18n: English default, Portuguese selectable ----
 const STRINGS = {
   en: {
+    home:'Home page', backToRoom:'Back to room', leaveConfirm:'Leave the game? You can come back from the home page.',
     title:'Christmas Bingo', createRoom:'Create a room', winPattern:'How to win',
     patAny:'Any row, column or diagonal', patRow:'Row only (horizontal)', patCol:'Column only (vertical)',
     patDiag:'Diagonal only', patCorners:'Four corners', patFull:'Full card',
@@ -230,6 +234,7 @@ const STRINGS = {
     voiceLang:'en-CA',
   },
   pt: {
+    home:'Página inicial', backToRoom:'Voltar para a sala', leaveConfirm:'Sair do jogo? Dá para voltar pela página inicial.',
     title:'Bingo de Natal', createRoom:'Criar uma sala', winPattern:'Como ganha',
     patAny:'Qualquer linha, coluna ou diagonal', patRow:'Só linha (horizontal)', patCol:'Só coluna (vertical)',
     patDiag:'Só diagonal', patCorners:'Quatro cantos', patFull:'Cartela cheia',
@@ -260,17 +265,18 @@ function applyLang(){
   document.querySelectorAll('[data-secs]').forEach(el => { el.textContent = t('everySecs')(el.dataset.secs); });
   document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
   $('lang-en').setAttribute('aria-pressed', lang==='en'); $('lang-pt').setAttribute('aria-pressed', lang==='pt');
+  $('btn-home').title = t('home'); $('btn-home').setAttribute('aria-label', t('home'));
   if (myCard) drawCard();
-  renderVoices(); render();
+  renderBack(); renderVoices(); render();
 }
 $('lang-en').onclick = () => { lang='en'; localStorage.setItem('bingo-lang',lang); applyLang(); };
 $('lang-pt').onclick = () => { lang='pt'; localStorage.setItem('bingo-lang',lang); applyLang(); };
 
 const patternLabel = p => STRINGS[lang].patternLabels[p] || p;
 const letter = n => 'BINGO'[Math.floor((n-1)/15)];
-let state = null, role = null, roomCode = null, hostToken = null, playerToken = null, myCard = null, cardCode = null, marked = new Set(), lastSpoken = null, voiceOn = true;
+let state = null, role = null, roomCode = null, hostToken = null, playerToken = null, myCard = null, cardCode = null, marked = new Set(), lastSpoken = null, voiceOn = true, lastRoom = null;
 
-function show(view){ document.body.classList.toggle('playing', view==='player'); for (const v of ['home','join','host','player']) $('view-'+v).classList.toggle('hidden', v!==view); }
+function show(view){ document.body.classList.toggle('playing', view==='player'); $('btn-home').classList.toggle('hidden', view==='home'); for (const v of ['home','join','host','player']) $('view-'+v).classList.toggle('hidden', v!==view); }
 async function api(path, body){
   const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body||{})});
   const data = await r.json().catch(()=>({}));
@@ -279,6 +285,7 @@ async function api(path, body){
 }
 function connect(code){
   const es = new EventSource(`/api/rooms/${code}/events${role==='host' ? '?hostToken='+hostToken : ''}`);
+  es.addEventListener('open', () => remember(role==='host'), {once:true});
   es.onmessage = e => { state = JSON.parse(e.data); render(); };
   es.onerror = () => { /* EventSource reconnects on its own */ };
 }
@@ -506,6 +513,23 @@ $('player-card').onclick = e => {
 };
 
 // ---- home ----
+// The last room this device hosted or played in, offered on the home page while it still exists.
+function remember(host){ if (roomCode !== 'XYZW') localStorage.setItem('bingo-last', JSON.stringify({code:roomCode, host})); }
+function renderBack(){
+  $('btn-back').classList.toggle('hidden', !lastRoom);
+  if (lastRoom) $('btn-back').textContent = `${t('backToRoom')} ${lastRoom.code}`;
+}
+async function offerBack(){
+  let last; try { last = JSON.parse(localStorage.getItem('bingo-last')); } catch {}
+  if (!last) return;
+  const r = await fetch(`/api/rooms/${last.code}/state`).catch(() => null);
+  if (r && r.ok){ lastRoom = last; renderBack(); }
+  else if (r && r.status === 404) localStorage.removeItem('bingo-last');
+}
+$('btn-back').onclick = () => { location.href = `/r/${lastRoom.code}${lastRoom.host ? '?host=1' : ''}`; };
+$('btn-home').onclick = () => {
+  if (!$('view-join').classList.contains('hidden') || roomCode === 'XYZW' || confirm(t('leaveConfirm'))) location.href = '/';
+};
 $('btn-create').onclick = async () => {
   const data = await api('/api/rooms', {pattern:$('cfg-pattern').value, autoSeconds:+$('cfg-auto').value, voice:$('cfg-voice').checked, showRecent:$('cfg-recent').checked});
   role='host'; roomCode=data.code; hostToken=data.hostToken;
@@ -556,7 +580,7 @@ loadVoices(); document.querySelector('details').ontoggle = loadVoices; // new vo
 applyLang();
 (function boot(){
   const m = location.pathname.match(/^\/r\/([A-Za-z0-9]{4})/);
-  if (!m) return show('home');
+  if (!m){ offerBack(); return show('home'); }
   roomCode = m[1].toUpperCase();
   const isTest = roomCode === 'XYZW'; // practice room, see server.js
   const savedHost = isTest ? 'test' : localStorage.getItem('bingo-host-'+roomCode);
