@@ -63,9 +63,10 @@ The API key stays on the server and never reaches any browser. Browsers can only
 `GET /api/tts/{en|pt}/{1-75}?voice=id`, never free text.
 
 The calls live in `calls.js`: one joke per ball plus cheers that fit any ball, always ending
-with the plain "Letter G, number fifty-two". Each voice records both, and the server picks
-one at random. Clips are generated once in the background and cached (150 per voice), so a slow TTS server is fine: plain calls come first, and a voice shows
-up in the host's list when it is complete. `/healthz` shows progress in `ttsClips`.
+with the plain "Letter G, number fifty-two". The server picks one at random; when drawing
+every 6 seconds or faster it says only letter and number. Each voice needs 225 clips,
+generated once in the background and cached, so a slow TTS server is fine. A voice shows up
+in the host's list once its jokes are recorded. `/healthz` shows progress in `ttsClips`.
 If TTS is unconfigured, down, or errors, the host screen automatically falls back
 to the browser voice — the game never goes silent because of it.
 

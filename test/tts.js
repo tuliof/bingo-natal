@@ -42,10 +42,10 @@ async function main() {
   fail = true; assert.equal((await get('/api/tts/en/7')).status, 503);
   fail = false; assert.equal(await (await get('/api/tts/en/7')).text(), 'audio:Letter B, number seven.');
 
-  // everything is generated once: 2 pt voices and 1 en voice, joke + cheer, plus plain calls
+  // everything is generated once: 2 pt voices and 1 en voice, plain + joke + cheer
   await tts.warm();
-  assert.deepEqual(tts.progress(), { ready: 600, total: 600 });
-  assert.equal(new Set(calls.map(c => c.voice + c.input)).size, 600);
+  assert.deepEqual(tts.progress(), { ready: 675, total: 675 });
+  assert.equal(new Set(calls.map(c => c.voice + c.input)).size, 675);
   for (const c of calls) assert.match(c.input, /(Letra [BINGO], número|Letter [BINGO], number) [\p{L} -]+\.$/u);
   assert.deepEqual((await (await get('/api/voices')).json()).pt, [{ id: 'pt-voice', label: 'Vovô' }, { id: 'pt-two', label: 'pt-two' }]);
 
@@ -55,7 +55,9 @@ async function main() {
   assert.equal(one.length, 2);
   assert.equal(mix.length, 3); // same joke in both voices, two cheers
   for (const x of mix) assert.ok(x.endsWith('Letra I, número vinte e dois.'), x);
-  assert.equal(calls.length, 601); // 600 + the failed call
+  const quick = await hear('?voice=pt-two&quick=1');
+  assert.deepEqual(quick, ['audio:Letra I, número vinte e dois.']);
+  assert.equal(calls.length, 676); // 675 + the failed call
   fs.rmSync(dir, { recursive: true }); server.close(); upstream.close(); upstream.closeAllConnections(); server.closeAllConnections();
   console.log('tts test OK');
 }

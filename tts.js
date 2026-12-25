@@ -23,7 +23,7 @@ const cfg = {
 };
 const MIME = { mp3: 'audio/mpeg', wav: 'audio/wav', opus: 'audio/ogg', aac: 'audio/aac', flac: 'audio/flac' };
 const LANGS = ['pt', 'en']; // also the warm-up order
-// TTS_VOICES_PT="id:Label,id2:Label 2". The first voice also records the plain calls.
+// TTS_VOICES_PT="id:Label,id2:Label 2"
 function voiceList(lang) {
   const list = (env[`TTS_VOICES_${lang.toUpperCase()}`] || env.TTS_VOICES || env.TTS_VOICE || 'alloy').split(',').map((v) => {
     const [id, ...label] = v.split(':');
@@ -45,11 +45,11 @@ function makeClip(n, lang, voice, text) {
   const id = [cfg.model, voice, cfg.format, cfg.speed, text].join('|');
   return { voice, text, key: `${lang}-${n}-${crypto.createHash('sha256').update(id).digest('hex').slice(0, 12)}.${cfg.format}` };
 }
-const CLIPS = {}; // CLIPS[lang][n] = { plain, fun: [[joke, cheer] per voice] }
+const CLIPS = {}; // CLIPS[lang][n] = { plain: [clip per voice], fun: [[joke, cheer] per voice] }
 for (const lang of LANGS) {
   CLIPS[lang] = [null];
   for (let n = 1; n <= 75; n++) CLIPS[lang].push({
-    plain: makeClip(n, lang, VOICES[lang][0].id, calls.plain(n, lang)),
+    plain: VOICES[lang].map((v) => makeClip(n, lang, v.id, calls.plain(n, lang))),
     fun: VOICES[lang].map((v, i) => [makeClip(n, lang, v.id, calls.joke(n, lang)), makeClip(n, lang, v.id, calls.cheer(n, lang, i))]),
   });
 }
@@ -85,12 +85,16 @@ function fetchClip(c) {
   return p;
 }
 // Audio Buffer calling ball n: a random fun call among those already generated (one voice,
-// or any voice when voiceId is not in the list), else the plain call.
-function call(n, lang, voiceId) {
+// or any voice when voiceId is not in the list), else a plain call. quick = plain only.
+function call(n, lang, voiceId, quick) {
   const { plain, fun } = CLIPS[lang][n];
   const i = VOICES[lang].findIndex((v) => v.id === voiceId);
-  const options = (i >= 0 ? fun[i] : fun.flat()).filter(isReady);
-  return fetchClip(options.length ? options[crypto.randomInt(options.length)] : plain);
+  const pick = (list) => list[crypto.randomInt(list.length)];
+  const jokes = quick ? [] : (i >= 0 ? fun[i] : fun.flat()).filter(isReady);
+  if (jokes.length) return fetchClip(pick(jokes));
+  if (i >= 0) return fetchClip(plain[i]);
+  const plains = plain.filter(isReady);
+  return fetchClip(plains.length ? pick(plains) : plain[0]);
 }
 // Voices whose joke is recorded for all 75 balls; the rest are still being generated.
 function voices() {
@@ -102,7 +106,7 @@ function voices() {
 function plan() {
   const list = [];
   const each = (lang, pick) => { for (const c of CLIPS[lang].slice(1)) list.push(pick(c)); };
-  for (const lang of LANGS) each(lang, (c) => c.plain);
+  for (const lang of LANGS) VOICES[lang].forEach((v, i) => each(lang, (c) => c.plain[i]));
   for (const kind of [0, 1]) for (const lang of LANGS) VOICES[lang].forEach((v, i) => each(lang, (c) => c.fun[i][kind]));
   return list;
 }

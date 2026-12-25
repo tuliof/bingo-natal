@@ -124,8 +124,7 @@
         <option value="any-line" selected data-i18n="patAny"></option><option value="row" data-i18n="patRow"></option><option value="column" data-i18n="patCol"></option>
         <option value="diagonal" data-i18n="patDiag"></option><option value="four-corners" data-i18n="patCorners"></option><option value="full-card" data-i18n="patFull"></option></select></label>
       <label><span data-i18n="autoDraw">Drawing</span><select id="cfg-auto">
-        <option value="0" selected data-i18n="autoManual"></option><option value="8" data-i18n="auto8"></option><option value="12" data-i18n="auto12"></option>
-        <option value="20" data-i18n="auto20"></option><option value="30" data-i18n="auto30"></option></select></label>
+        <option value="0" selected data-i18n="autoManual"></option><option value="3" data-secs="3"></option><option value="4" data-secs="4"></option><option value="5" data-secs="5"></option><option value="6" data-secs="6"></option><option value="8" data-secs="8"></option><option value="10" data-secs="10"></option><option value="15" data-secs="15"></option><option value="20" data-secs="20"></option><option value="30" data-secs="30"></option></select></label>
       <label class="check"><input type="checkbox" id="cfg-voice" checked> <span data-i18n="voiceLabel"></span></label>
       <label class="voice hidden"><span data-i18n="voicePick">Voice</span><select></select></label>
       <button class="main" id="btn-create" data-i18n="create">Create room</button>
@@ -171,8 +170,7 @@
           <option value="any-line" data-i18n="patAny"></option><option value="row" data-i18n="patRow"></option><option value="column" data-i18n="patCol"></option>
           <option value="diagonal" data-i18n="patDiag"></option><option value="four-corners" data-i18n="patCorners"></option><option value="full-card" data-i18n="patFull"></option></select></label>
         <label><span data-i18n="autoDraw">Drawing</span><select id="host-cfg-auto">
-          <option value="0" data-i18n="autoManual"></option><option value="8" data-i18n="auto8"></option><option value="12" data-i18n="auto12"></option>
-          <option value="20" data-i18n="auto20"></option><option value="30" data-i18n="auto30"></option></select></label>
+          <option value="0" data-i18n="autoManual"></option><option value="3" data-secs="3"></option><option value="4" data-secs="4"></option><option value="5" data-secs="5"></option><option value="6" data-secs="6"></option><option value="8" data-secs="8"></option><option value="10" data-secs="10"></option><option value="15" data-secs="15"></option><option value="20" data-secs="20"></option><option value="30" data-secs="30"></option></select></label>
       </div>
       <label class="voice hidden"><span data-i18n="voicePick">Voice</span><select></select></label>
       <div class="row"><button class="quiet" id="btn-new-round" data-i18n="newRound">New round</button></div>
@@ -197,8 +195,8 @@ const STRINGS = {
     title:'Christmas Bingo', createRoom:'Create a room', winPattern:'How to win',
     patAny:'Any row, column or diagonal', patRow:'Row only (horizontal)', patCol:'Column only (vertical)',
     patDiag:'Diagonal only', patCorners:'Four corners', patFull:'Full card',
-    autoDraw:'Drawing', autoManual:'When I press the button', auto8:'Every 8 seconds', auto12:'Every 12 seconds',
-    auto20:'Every 20 seconds', auto30:'Every 30 seconds',
+    autoDraw:'Drawing', autoManual:'When I press the button',
+    everySecs:n=>`Every ${n} seconds`,
     soundOn:'🔊 Tap to turn the sound on', voicePick:'Voice', voiceMix:'Surprise me, a different one each ball', voiceLabel:'Call the balls out loud on this device', create:'Create room',
     joinRoom:'Join a room', roomCode:'Room code', join:'Join', room:'Room', yourName:'Your name',
     namePh:'What should we call you when you win?', getCard:'Get my card',
@@ -218,8 +216,8 @@ const STRINGS = {
     title:'Bingo de Natal', createRoom:'Criar uma sala', winPattern:'Como ganha',
     patAny:'Qualquer linha, coluna ou diagonal', patRow:'Só linha (horizontal)', patCol:'Só coluna (vertical)',
     patDiag:'Só diagonal', patCorners:'Quatro cantos', patFull:'Cartela cheia',
-    autoDraw:'Sorteio', autoManual:'Quando eu apertar o botão', auto8:'A cada 8 segundos', auto12:'A cada 12 segundos',
-    auto20:'A cada 20 segundos', auto30:'A cada 30 segundos',
+    autoDraw:'Sorteio', autoManual:'Quando eu apertar o botão',
+    everySecs:n=>`A cada ${n} segundos`,
     soundOn:'🔊 Toque para ligar o som', voicePick:'Voz', voiceMix:'Surpresa, uma diferente a cada pedra', voiceLabel:'Cantar as pedras em voz alta neste aparelho', create:'Criar sala',
     joinRoom:'Entrar numa sala', roomCode:'Código da sala', join:'Entrar', room:'Sala', yourName:'Seu nome',
     namePh:'Como vão te chamar quando você ganhar?', getCard:'Pegar minha cartela',
@@ -242,6 +240,7 @@ function applyLang(){
   document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
   document.title = t('title');
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-secs]').forEach(el => { el.textContent = t('everySecs')(el.dataset.secs); });
   document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
   $('lang-en').setAttribute('aria-pressed', lang==='en'); $('lang-pt').setAttribute('aria-pressed', lang==='pt');
   if (myCard) drawCard();
@@ -294,9 +293,11 @@ async function speakBall(ball, preview){
   if (!voiceOn && !preview) return;
   const seq = ++speakSeq; // a newer ball cancels this one
   if ('speechSynthesis' in window) speechSynthesis.cancel();
+  // Under 7 seconds between balls there is no time for a joke: just letter and number.
+  const quick = !preview && state.config.autoSeconds > 0 && state.config.autoSeconds < 7;
   // Server voice first; any failure or delay falls back to the browser voice.
   try {
-    const r = await fetch(`/api/tts/${lang}/${ball}?voice=${encodeURIComponent(voiceId())}`, {signal: AbortSignal.timeout(3000)});
+    const r = await fetch(`/api/tts/${lang}/${ball}?voice=${encodeURIComponent(voiceId())}${quick ? '&quick=1' : ''}`, {signal: AbortSignal.timeout(3000)});
     if (r.ok){
       const blob = await r.blob();
       if (seq === speakSeq) await playClip(blob);
