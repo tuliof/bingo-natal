@@ -83,10 +83,10 @@ function broadcast(room) {
   const data = `data: ${JSON.stringify(publicState(room))}\n\n`;
   for (const res of room.listeners) { try { res.write(data); } catch {} }
 }
-function scheduleAuto(room) {
+function scheduleAuto(room, ms = room.config.autoSeconds * 1000) {
   clearTimeout(room.timer);
   if (room.status === 'playing' && room.config.autoSeconds > 0) {
-    room.timer = setTimeout(() => { drawBall(room); }, room.config.autoSeconds * 1000);
+    room.timer = setTimeout(() => { drawBall(room); }, ms);
   }
 }
 function drawBall(room) {
@@ -131,12 +131,12 @@ function readBody(req) {
     req.on('close', () => resolve({})); // aborted or oversized body
   });
 }
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.txt': 'text/plain; charset=utf-8' };
 function serveStatic(res, file) {
   const full = path.join(__dirname, 'public', file);
   fs.readFile(full, (err, buf) => {
     if (err) { res.writeHead(404); return res.end('not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': file.endsWith('.woff2') ? 'public, max-age=31536000, immutable' : 'no-cache' });
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': /\.(woff2|mp3)$/.test(file) ? 'public, max-age=31536000, immutable' : 'no-cache' });
     res.end(buf);
   });
 }
@@ -155,14 +155,16 @@ async function handle(req, res) {
   // GET /api/voices -> { pt: [{id, label}], en: [...] }, only voices ready to use
   if (req.method === 'GET' && url.pathname === '/api/voices') return sendJson(res, 200, tts.enabled ? tts.voices() : { pt: [], en: [] });
 
+  // GET /api/tts/:lang/win?voice=id -> victory shout.
   // GET /api/tts/:lang/:ball?voice=id&quick -> audio calling that ball, a different joke each time. 501 when unconfigured, 503 when the
   // TTS server fails: the client falls back to speechSynthesis.
   if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'tts') {
     if (!tts.enabled) return sendJson(res, 501, { error: 'tts not configured' });
     const ball = /^\d{1,2}$/.test(parts[3] || '') ? Number(parts[3]) : 0;
-    if (parts.length !== 4 || !tts.LANGS.includes(parts[2]) || ball < 1 || ball > 75) return sendJson(res, 404, { error: 'no such ball' });
+    if (parts.length !== 4 || !tts.LANGS.includes(parts[2]) || (parts[3] !== 'win' && (ball < 1 || ball > 75))) return sendJson(res, 404, { error: 'no such ball' });
     let audio;
-    try { audio = await tts.call(ball, parts[2], url.searchParams.get('voice'), url.searchParams.has('quick')); } catch { return sendJson(res, 503, { error: 'tts unavailable' }); }
+    try { const voice = url.searchParams.get('voice');
+      audio = await (ball ? tts.call(ball, parts[2], voice, url.searchParams.has('quick')) : tts.win(parts[2], voice)); } catch { return sendJson(res, 503, { error: 'tts unavailable' }); }
     res.writeHead(200, { 'Content-Type': tts.contentType, 'Content-Length': audio.length, 'Cache-Control': 'no-store' });
     return res.end(audio);
   }
@@ -241,7 +243,7 @@ async function handle(req, res) {
     }
 
     // host-only actions
-    if (req.method === 'POST' && ['start', 'draw', 'pause', 'resume', 'config', 'new-round', 'kick'].includes(action)) {
+    if (req.method === 'POST' && ['start', 'draw', 'pause', 'resume', 'config', 'new-round', 'kick', 'hold'].includes(action)) {
       if (!isHost) return sendJson(res, 403, { error: 'host only' });
       if (action === 'config') {
         if (PATTERNS.includes(body.pattern)) room.config.pattern = body.pattern;
@@ -255,6 +257,8 @@ async function handle(req, res) {
       if (action === 'draw') { if (room.status === 'lobby' || room.status === 'paused') room.status = 'playing'; drawBall(room); }
       if (action === 'pause') { if (room.status === 'playing') { room.status = 'paused'; clearTimeout(room.timer); broadcast(room); } }
       if (action === 'resume') { if (room.status === 'paused') { room.status = 'playing'; broadcast(room); scheduleAuto(room); } }
+      // the caller is still talking about this ball: next automatic draw in body.ms
+      if (action === 'hold' && body.ball === room.called[room.called.length - 1]) scheduleAuto(room, Math.min(12000, Math.max(0, Number(body.ms) || 0)));
       if (action === 'new-round') newRound(room);
       if (action === 'kick' && body.playerId) { room.players.delete(body.playerId); broadcast(room); }
       return sendJson(res, 200, publicState(room));

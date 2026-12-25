@@ -64,7 +64,8 @@ The API key stays on the server and never reaches any browser. Browsers can only
 
 The calls live in `calls.js`: one joke per ball plus cheers that fit any ball, always ending
 with the plain "Letter G, number fifty-two". The server picks one at random; when drawing
-every 6 seconds or faster it says only letter and number. Each voice needs 225 clips,
+every 3 or 4 seconds most balls get only letter and number. A joke longer than the drawing
+interval delays the next ball instead of being cut. Each voice needs 225 clips,
 generated once in the background and cached, so a slow TTS server is fine. A voice shows up
 in the host's list once its jokes are recorded. `/healthz` shows progress in `ttsClips`.
 If TTS is unconfigured, down, or errors, the host screen automatically falls back
@@ -79,6 +80,7 @@ to the browser voice — the game never goes silent because of it.
   Anyone with the room code can join — built for temporary public use, no sensitive data.
 - `GET /healthz` for healthchecks.
 
+- `public/victory.mp3` is synthesized for this project (a fanfare plus the traditional "Jingle Bells").
 - The display font is [Lilita One](https://fonts.google.com/specimen/Lilita+One) (SIL OFL, `public/lilita-one-LICENSE.txt`).
 
 ## Tests

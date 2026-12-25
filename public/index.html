@@ -102,6 +102,16 @@
     #host-game .calls{grid-area:2/2} #host-game .controls{grid-area:3/2;max-width:none} #host-game .board,#host-game .facts,#host-game .players{grid-column:1/3}
     #host-game #btn-sound{grid-area:4/2;align-self:start} .calls .mini{font-size:22px;padding:9px 14px}
   }
+  /* Victory */
+  #party{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:14px;padding:20px;text-align:center;background:radial-gradient(circle,rgba(200,20,47,.93),rgba(20,41,79,.95) 75%);cursor:pointer}
+  #confetti{position:fixed;inset:0;width:100%;height:100%;z-index:21;pointer-events:none}
+  #party-word{font:400 min(25vw,34dvh)/1 var(--display);color:var(--gold);text-shadow:0 .05em 0 rgba(0,0,0,.35)}
+  #party-word.long{font-size:min(19vw,30dvh)}
+  #party-name{font:400 clamp(28px,8vw,72px)/1.1 var(--display);overflow-wrap:anywhere;min-height:1.1em}
+  #party-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;min-height:52px}
+  .slam{animation:slam .55s cubic-bezier(.2,1.6,.4,1)} @keyframes slam{from{transform:scale(3.2) rotate(-12deg);opacity:0}}
+  .groove{animation:groove .6s ease-in-out infinite alternate} @keyframes groove{from{transform:rotate(-3deg) scale(.97)}to{transform:rotate(3deg) scale(1.04)}}
+  @media (prefers-reduced-motion:reduce){.slam,.groove{animation:none}}
   @media (prefers-reduced-motion:reduce){.flakes,.pop{animation:none}}
 </style>
 </head>
@@ -186,6 +196,10 @@
   </section>
 </div>
 
+<div id="party" class="hidden" role="alert">
+  <div id="party-word"></div><div id="party-name"></div>
+  <div id="party-actions"><button id="btn-party-resume" class="quiet" data-i18n="keepPlaying"></button><button id="btn-party-new" class="quiet" data-i18n="newRound"></button></div>
+</div>
 <script>
 const $ = id => document.getElementById(id);
 
@@ -205,7 +219,7 @@ const STRINGS = {
     startGame:'Start the game', drawBall:'Draw a ball', pause:'Pause', resume:'Resume',
     balls:'balls', roundWord:'round', settings:'Settings',
     newRound:'New round with new cards',
-    nobodyYet:'Nobody has joined yet', bingoOf:'BINGO!',
+    nobodyYet:'Nobody has joined yet', bingoOf:'BINGO!', tada:'TA-DA!!!', youWon:'You won!', keepPlaying:'Keep playing',
     waitingStart:'The game is about to start',
     free:'Free', bingoNo:'Not yet, check your card',
     newRoundConfirm:'New round? Everyone gets a new card.', error:'error',
@@ -227,7 +241,7 @@ const STRINGS = {
     balls:'pedras', roundWord:'rodada', settings:'Configuração',
     newRound:'Nova rodada com cartelas novas',
     nobodyYet:'Ninguém entrou ainda', bingoOf:'BINGO!',
-    waitingStart:'O jogo já vai começar',
+    waitingStart:'O jogo já vai começar', tada:'TA-DA!!!', youWon:'Você ganhou!', keepPlaying:'Continuar o jogo',
     free:'Livre', bingoNo:'Ainda não, confere a cartela',
     newRoundConfirm:'Nova rodada? Cartelas novas pra todo mundo.', error:'erro',
     patternLabels:{'any-line':'linha, coluna ou diagonal','row':'linha horizontal','column':'coluna vertical','diagonal':'diagonal','four-corners':'quatro cantos','full-card':'cartela cheia'},
@@ -269,6 +283,7 @@ function connect(code){
 // element was first played inside a tap. So: one element for the whole game, unlocked by
 // the first tap anywhere, and a button to recover if the browser still refuses.
 const player = new Audio();
+const shouter = new Audio(); // the voice over the victory music
 let audioUnlocked = false, speakSeq = 0;
 function silentWav(){
   const b = new DataView(new ArrayBuffer(844)), str = (o,x) => [...x].forEach((c,i) => b.setUint8(o+i, c.charCodeAt(0)));
@@ -279,8 +294,10 @@ function silentWav(){
 function unlockAudio(){
   if (audioUnlocked) return;
   audioUnlocked = true;
-  player.src = silentWav();
-  player.play().catch(e => { if (e.name === 'NotAllowedError') audioUnlocked = false; });
+  for (const a of [player, shouter]){
+    a.src = silentWav();
+    a.play().catch(e => { if (e.name === 'NotAllowedError') audioUnlocked = false; });
+  }
 }
 document.addEventListener('click', unlockAudio, true);
 async function playClip(blob){
@@ -292,15 +309,20 @@ async function playClip(blob){
 async function speakBall(ball, preview){
   if (!voiceOn && !preview) return;
   const seq = ++speakSeq; // a newer ball cancels this one
+  shouter.pause();
   if ('speechSynthesis' in window) speechSynthesis.cancel();
-  // Under 7 seconds between balls there is no time for a joke: just letter and number.
-  const quick = !preview && state.config.autoSeconds > 0 && state.config.autoSeconds < 7;
+  // Drawing every 3 or 4 seconds: two in three balls get just letter and number, to keep the pace.
+  const auto = preview ? 0 : state.config.autoSeconds, quick = auto > 0 && auto < 5 && Math.random() < 2/3, started = performance.now();
   // Server voice first; any failure or delay falls back to the browser voice.
   try {
     const r = await fetch(`/api/tts/${lang}/${ball}?voice=${encodeURIComponent(voiceId())}${quick ? '&quick=1' : ''}`, {signal: AbortSignal.timeout(3000)});
     if (r.ok){
       const blob = await r.blob();
-      if (seq === speakSeq) await playClip(blob);
+      if (seq !== speakSeq) return;
+      await playClip(blob);
+      // Never cut a joke: if it outlasts the interval, ask the server to wait for the punchline.
+      const ms = player.duration*1000 + 500;
+      if (auto && !player.paused && ms + performance.now() - started > auto*1000) hostApi('hold', {ball, ms}).catch(() => {});
       return;
     }
   } catch(e) { /* fallback below */ }
@@ -308,6 +330,73 @@ async function speakBall(ball, preview){
   const u = new SpeechSynthesisUtterance(`${letter(ball)} ${ball}`); u.lang = t('voiceLang'); u.rate = 0.95;
   speechSynthesis.speak(u);
 }
+// ---- victory: TA-DA, music, confetti ----
+const VICTORY = '/public/victory.mp3?v=1';
+let winsSeen = null, partyTimer = null, confettiFrame = 0;
+async function victorySound(){
+  if (!voiceOn) return;
+  const seq = ++speakSeq;
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  const get = url => fetch(url, {signal: AbortSignal.timeout(5000)}).then(r => r.ok ? r.blob() : null).catch(() => null);
+  const shout = get(`/api/tts/${lang}/win?voice=${encodeURIComponent(voiceId())}`);
+  const music = await get(VICTORY);
+  if (!music || seq !== speakSeq) return;
+  await playClip(music);
+  await new Promise(r => setTimeout(r, 1500)); // let the ta-da ring first
+  const voice = await shout;
+  if (!voice || seq !== speakSeq) return;
+  if (shouter.src.startsWith('blob:')) URL.revokeObjectURL(shouter.src);
+  shouter.src = URL.createObjectURL(voice);
+  shouter.play().catch(() => {});
+}
+function confetti(ms){
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  stopConfetti();
+  const cv = document.createElement('canvas'); cv.id = 'confetti'; document.body.append(cv);
+  const w = cv.width = innerWidth, h = cv.height = innerHeight, g = cv.getContext('2d'); // 1x on purpose: cheap on phones and TVs
+  const colors = ['#ffd166','#cf1b36','#1d66c2','#19a05f','#f5f9ff','#9b59d0'], big = Math.max(7, Math.min(w,h)/60);
+  const speed = Math.sqrt(h) * 34, bits = [], max = w < 700 ? 130 : 220;
+  const add = (x,y,vx,vy) => bits.push({x,y,vx,vy,s:big*(.7+Math.random()*.7),c:colors[Math.random()*colors.length|0],a:Math.random()*6.3,va:Math.random()*8-4,t:Math.random()*6.3,round:Math.random()<.25});
+  const cannon = n => { for (let i=0;i<n;i++){ const left = i%2, k = .55+Math.random()*.6, a = (.9+Math.random()*.5); add(left?0:w, h, (left?1:-1)*Math.cos(a)*speed*k*Math.min(1,w/h+.25), -Math.sin(a)*speed*k); } };
+  const t0 = performance.now(); let last = t0, bursts = [0,900,2600,5200];
+  (function frame(now){
+    const dt = Math.min(.04,(now-last)/1000), age = now-t0; last = now;
+    if (bursts.length && age >= bursts[0]){ bursts.shift(); cannon(Math.min(70, max-bits.length)); }
+    else if (age < ms && bits.length < max && Math.random() < .5) add(Math.random()*w, -20, Math.random()*60-30, 60);
+    g.clearRect(0,0,w,h);
+    for (let i=bits.length-1;i>=0;i--){
+      const p = bits[i]; p.vy += 900*dt; p.vx *= 1-1.1*dt; if (p.vy > 190) p.vy += (190-p.vy)*4*dt;
+      p.x += (p.vx+Math.sin(p.t+=3*dt)*40)*dt; p.y += p.vy*dt; p.a += p.va*dt;
+      if (p.y > h+30 && p.vy > 0){ bits[i] = bits[bits.length-1]; bits.pop(); continue; }
+      const c = Math.cos(p.a), s = Math.sin(p.a), flip = Math.cos(p.t*2);
+      g.setTransform(c,s,-s*flip,c*flip,p.x,p.y); g.fillStyle = p.c;
+      if (p.round){ g.beginPath(); g.arc(0,0,p.s*.5,0,6.3); g.fill(); } else g.fillRect(-p.s/2,-p.s/3,p.s,p.s*.66);
+    }
+    g.setTransform(1,0,0,1,0,0);
+    if (age < ms || bits.length) confettiFrame = requestAnimationFrame(frame); else stopConfetti();
+  })(t0);
+}
+function stopConfetti(){ cancelAnimationFrame(confettiFrame); const c = $('confetti'); if (c) c.remove(); }
+function closeParty(){ clearTimeout(partyTimer); $('party').classList.add('hidden'); stopConfetti(); }
+function celebrate(winner){
+  const mine = role === 'player' && winner.playerId === localStorage.getItem('bingo-player-id-'+roomCode);
+  const word = $('party-word'), name = $('party-name');
+  $('party-actions').classList.toggle('hidden', role !== 'host');
+  word.textContent = t('tada'); word.className = 'long slam'; name.textContent = '';
+  $('party').classList.remove('hidden');
+  confetti(8000);
+  if (role === 'host') victorySound();
+  if (navigator.vibrate) navigator.vibrate(mine ? [120,60,120,60,500] : 200);
+  clearTimeout(partyTimer);
+  partyTimer = setTimeout(() => {
+    word.textContent = 'BINGO!'; word.className = 'groove';
+    name.textContent = mine ? t('youWon') : winner.name; name.className = 'slam';
+  }, 1500);
+}
+$('party').onclick = closeParty;
+$('btn-party-resume').onclick = () => hostApi('resume');
+$('btn-party-new').onclick = () => hostApi('new-round');
+
 // Voice choice: per device and per language. Changing it plays a sample.
 let voices = {};
 const voiceId = () => localStorage.getItem('bingo-voice-'+lang) || '';
@@ -340,6 +429,10 @@ function render(){
   if (!state) return;
   voiceOn = state.config.voice;
   const last = state.lastBall, called = new Set(state.called);
+  // null = first state after loading the page: do not replay an old victory
+  if (winsSeen !== null && state.winners.length > winsSeen) celebrate(state.winners[state.winners.length-1]);
+  else if (state.status !== 'paused' && !$('party').classList.contains('hidden')) closeParty();
+  winsSeen = state.winners.length;
   if (role === 'host'){
     const inLobby = state.status === 'lobby';
     $('host-lobby').classList.toggle('hidden', !inLobby);

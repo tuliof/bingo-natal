@@ -53,6 +53,8 @@ for (const lang of LANGS) {
     fun: VOICES[lang].map((v, i) => [makeClip(n, lang, v.id, calls.joke(n, lang)), makeClip(n, lang, v.id, calls.cheer(n, lang, i))]),
   });
 }
+const WIN_CLIPS = {}; // WIN_CLIPS[lang][voice] = [clip per victory shout]
+for (const lang of LANGS) WIN_CLIPS[lang] = VOICES[lang].map((v) => calls.WINS[lang].map((text) => makeClip('win', lang, v.id, text)));
 const isReady = (c) => memory.has(c.key) || onDisk.has(c.key);
 async function generate({ key, voice, text }) {
   const r = await fetch(`${cfg.baseUrl}/v1/audio/speech`, {
@@ -96,6 +98,12 @@ function call(n, lang, voiceId, quick) {
   const plains = plain.filter(isReady);
   return fetchClip(plains.length ? pick(plains) : plain[0]);
 }
+// Victory shout; rejects when none is recorded yet (the music plays anyway).
+function win(lang, voiceId) {
+  const i = VOICES[lang].findIndex((v) => v.id === voiceId);
+  const options = (i >= 0 ? WIN_CLIPS[lang][i] : WIN_CLIPS[lang].flat()).filter(isReady);
+  return options.length ? fetchClip(options[crypto.randomInt(options.length)]) : Promise.reject(new Error('not recorded yet'));
+}
 // Voices whose joke is recorded for all 75 balls; the rest are still being generated.
 function voices() {
   const out = {};
@@ -107,6 +115,7 @@ function plan() {
   const list = [];
   const each = (lang, pick) => { for (const c of CLIPS[lang].slice(1)) list.push(pick(c)); };
   for (const lang of LANGS) VOICES[lang].forEach((v, i) => each(lang, (c) => c.plain[i]));
+  for (const lang of LANGS) list.push(...WIN_CLIPS[lang].flat());
   for (const kind of [0, 1]) for (const lang of LANGS) VOICES[lang].forEach((v, i) => each(lang, (c) => c.fun[i][kind]));
   return list;
 }
@@ -124,4 +133,4 @@ async function warm() {
   if (failed) setTimeout(warm, 5 * 60 * 1000).unref();
   else console.log(`tts ready: ${progress().ready} clips`);
 }
-module.exports = { enabled, call, warm, voices, progress, LANGS, contentType: MIME[cfg.format] || 'application/octet-stream' };
+module.exports = { enabled, call, win, warm, voices, progress, LANGS, contentType: MIME[cfg.format] || 'application/octet-stream' };

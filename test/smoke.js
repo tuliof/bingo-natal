@@ -76,6 +76,19 @@ async function main() {
   assert.equal(state2.round, 2);
   assert.equal(state2.status, 'lobby');
 
+  // a long call delays the next automatic ball; a stale hold does nothing
+  await post(`/api/rooms/${code}/config`, { hostToken, autoSeconds: 1 });
+  await post(`/api/rooms/${code}/start`, { hostToken });
+  const s = (await post(`/api/rooms/${code}/draw`, { hostToken })).data;
+  await post(`/api/rooms/${code}/hold`, { hostToken, ball: s.lastBall, ms: 2000 });
+  const count = async () => (await (await fetch(`${base}/api/rooms/${code}/state`)).json()).called.length;
+  await new Promise(r => setTimeout(r, 1500));
+  assert.equal(await count(), 1);
+  await post(`/api/rooms/${code}/hold`, { hostToken, ball: -1, ms: 9000 });
+  await new Promise(r => setTimeout(r, 800));
+  assert.equal(await count(), 2);
+  await post(`/api/rooms/${code}/pause`, { hostToken });
+
   console.log('smoke test OK - room', code, 'winner after', state.winners[0].atBall, 'balls');
   server.close();
 }

@@ -198,6 +198,17 @@ Jingle all the way to this one!
 Hold on to your Santa hats!
 Roll up, roll up!`.split('\n'),
 };
+// Shouted over the victory music.
+const WINS = {
+  pt: `Bingo! Bingo! Bingo! Temos bingo na área!
+É bingo, minha gente! Solta os fogos!
+Bateu! Bateu! Pode parar tudo, que é bingo!
+Olha o bingo aí, gente! Palmas! Palmas! Palmas!`.split('\n'),
+  en: `Bingo! Bingo! Bingo! We have a winner!
+That's a bingo! Let it snow!
+Stop everything! Somebody got a bingo!
+Bingo in the house! Give it up! Give it up!`.split('\n'),
+};
 for (const lang of ['pt', 'en']) if (JOKES[lang].length !== 75) throw new Error(`calls.js: ${lang} needs 75 jokes, has ${JOKES[lang].length}`);
 
 // Numbers are spelled out: TTS models read words more reliably than digits.
@@ -223,4 +234,4 @@ function plain(n, lang) {
 const joke = (n, lang) => `${JOKES[lang][n - 1]} ${plain(n, lang)}`;
 // voiceIndex shifts the pick, so each voice cheers differently for the same ball
 const cheer = (n, lang, voiceIndex) => `${CHEERS[lang][(n * 7 + voiceIndex * 5) % CHEERS[lang].length]} ${plain(n, lang)}`;
-module.exports = { plain, joke, cheer };
+module.exports = { plain, joke, cheer, WINS };
