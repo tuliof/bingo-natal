@@ -1,0 +1,25 @@
+services:
+  bingo:
+    build: .
+    image: bingo-natal:latest
+    container_name: bingo-natal
+    restart: unless-stopped
+    environment:
+      PORT: "3000"
+      # Public URL used in QR codes and join links.
+      # Change if the domain changes; when unset, the request Host is used.
+      PUBLIC_URL: "https://bingo.tulio.ca"
+      # Optional local TTS (OpenAI-compatible /v1/audio/speech,
+      # e.g. Kokoro-FastAPI, openedai-speech, LocalAI).
+      # Without TTS_BASE_URL, the host browser voice is used.
+      # If the TTS server fails, it also falls back to the browser voice.
+      # TTS_BASE_URL: "http://192.168.1.10:8880"
+      # TTS_API_KEY: ""
+      # TTS_MODEL: "tts-1"
+      # TTS_VOICE: "alloy"
+      # TTS_FORMAT: "mp3"
+      # TTS_SPEED: "1"
+    ports:
+      - "3000:3000"
+    # No volumes: room state lives in memory.
+    # Restarting the container ends open rooms.

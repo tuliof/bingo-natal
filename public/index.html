@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Christmas Bingo</title>
+<style>
+  :root{--bg:#0d2818;--panel:#14351f;--panel2:#1b4529;--gold:#f2c14e;--red:#c0392b;--cream:#fdf6e3;--muted:#b9cdbd}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--cream);min-height:100dvh}
+  .wrap{max-width:1100px;margin:0 auto;padding:16px}
+  h1{font-size:clamp(28px,6vw,54px);margin:8px 0;color:var(--gold);text-align:center}
+  h2{color:var(--gold)} .sub{text-align:center;color:var(--muted);margin-top:-4px}
+  .card{background:var(--panel);border:1px solid #2c5a3a;border-radius:16px;padding:18px;margin:14px 0}
+  button{background:var(--gold);color:#231a00;border:0;border-radius:12px;padding:14px 20px;font-size:18px;font-weight:700;cursor:pointer}
+  button.secondary{background:var(--panel2);color:var(--cream);border:1px solid #3a7a4e}
+  button.danger{background:var(--red);color:#fff}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  input,select{width:100%;padding:14px;border-radius:12px;border:1px solid #3a7a4e;background:#0a1f12;color:var(--cream);font-size:18px;margin:6px 0 14px}
+  label{color:var(--muted);font-size:14px}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .row>*{flex:1}
+  .code{font-size:clamp(44px,10vw,84px);font-weight:900;letter-spacing:.18em;color:var(--gold);text-align:center}
+  .qr{display:block;margin:10px auto;width:min(320px,80vw);background:#fff;border-radius:16px;padding:10px}
+  .joinurl{text-align:center;color:var(--muted);word-break:break-all}
+  .players{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{background:var(--panel2);border:1px solid #3a7a4e;border-radius:999px;padding:8px 14px}
+  .chip.ready{border-color:var(--gold);color:var(--gold)}
+  .ball{width:min(220px,55vw);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#f2c14e 55%,#b8860b);color:#231a00;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:10px auto;font-weight:900}
+  .ball .letter{font-size:clamp(24px,6vw,40px)} .ball .num{font-size:clamp(64px,16vw,110px);line-height:1}
+  .board{display:grid;grid-template-columns:repeat(15,1fr);gap:4px}
+  .board div{text-align:center;padding:6px 0;border-radius:8px;background:#0a1f12;color:#5f7a66;font-size:clamp(11px,2.4vw,16px)}
+  .board div.called{background:var(--gold);color:#231a00;font-weight:800}
+  .board div.last{outline:3px solid var(--red)}
+  .bingo-card{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-width:520px;margin:0 auto}
+  .bingo-card .head{text-align:center;font-size:28px;font-weight:900;color:var(--gold);padding:4px}
+  .cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:clamp(20px,6vw,32px);font-weight:700;background:var(--cream);color:#14351f;border-radius:12px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+  .cell.marked{background:var(--red);color:#fff}
+  .cell.free{background:var(--gold);color:#231a00;font-size:15px;text-align:center}
+  .winner{background:var(--gold);color:#231a00;border-radius:16px;padding:18px;text-align:center;font-size:clamp(22px,5vw,36px);font-weight:900;margin:14px 0}
+  .hidden{display:none!important}
+  .big{width:100%;padding:20px;font-size:24px}
+  .status{text-align:center;color:var(--muted)}
+  .lastballs{text-align:center;color:var(--muted);font-size:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 data-i18n="title">🎄 Christmas Bingo</h1>
+  <p class="status"><button class="secondary" id="lang-en" style="padding:8px 16px">English</button> <button class="secondary" id="lang-pt" style="padding:8px 16px">Português</button></p>
+
+  <!-- HOME -->
+  <section id="view-home">
+    <div class="card">
+      <h2 data-i18n="createRoom">Create a room (host / TV)</h2>
+      <label data-i18n="winPattern">Winning pattern</label>
+      <select id="cfg-pattern">
+        <option value="any-line" selected data-i18n="patAny">Any row, column or diagonal</option>
+        <option value="row" data-i18n="patRow">Row only (horizontal)</option>
+        <option value="column" data-i18n="patCol">Column only (vertical)</option>
+        <option value="diagonal" data-i18n="patDiag">Diagonal only</option>
+        <option value="four-corners" data-i18n="patCorners">Four corners</option>
+        <option value="full-card" data-i18n="patFull">Full card</option>
+      </select>
+      <label data-i18n="autoDraw">Auto draw</label>
+      <select id="cfg-auto">
+        <option value="0" selected data-i18n="autoManual">Manual, I press to draw</option>
+        <option value="8" data-i18n="auto8">Every 8 seconds</option>
+        <option value="12" data-i18n="auto12">Every 12 seconds</option>
+        <option value="20" data-i18n="auto20">Every 20 seconds</option>
+        <option value="30" data-i18n="auto30">Every 30 seconds</option>
+      </select>
+      <label><input type="checkbox" id="cfg-voice" checked style="width:auto"> <span data-i18n="voiceLabel">Call the balls out loud (on this device)</span></label>
+      <p><button class="big" id="btn-create" data-i18n="create">Create room</button></p>
+    </div>
+    <div class="card">
+      <h2 data-i18n="joinRoom">Join a room</h2>
+      <label data-i18n="roomCode">Room code</label>
+      <input id="join-code" maxlength="4" placeholder="e.g. K7QX" style="text-transform:uppercase;text-align:center;font-size:28px;letter-spacing:.3em">
+      <button class="big secondary" id="btn-goto-join" data-i18n="join">Join</button>
+    </div>
+  </section>
+
+  <!-- JOIN -->
+  <section id="view-join" class="hidden">
+    <div class="card">
+      <h2 style="text-align:center"><span data-i18n="room">Room</span> <span id="join-room-code"></span></h2>
+      <label data-i18n="yourName">Your name</label>
+      <input id="join-name" maxlength="24" placeholder="What should we call you when you win?" data-i18n-ph="namePh">
+      <button class="big" id="btn-join" data-i18n="getCard">Get my card</button>
+      <p class="status" id="join-error"></p>
+    </div>
+  </section>
+
+  <!-- HOST -->
+  <section id="view-host" class="hidden">
+    <div id="host-winner"></div>
+    <div class="card" id="host-lobby">
+      <p class="sub" data-i18n="scanQr">Point your phone camera at the QR code, or join with the code:</p>
+      <div class="code" id="host-code"></div>
+      <img class="qr" id="host-qr" alt="QR code to join the room">
+      <p class="joinurl" id="host-joinurl"></p>
+      <h2><span data-i18n="players">Players</span> (<span id="host-ready-count">0/0</span> <span data-i18n="readyWord">ready</span>)</h2>
+      <div class="players" id="host-players"></div>
+      <p class="status" id="host-lobby-status" data-i18n="waitingReady">Waiting for everyone to join and mark ready…</p>
+      <button class="big" id="btn-start" data-i18n="startGame">Start the game</button>
+    </div>
+    <div class="card hidden" id="host-game">
+      <div class="ball"><div class="letter" id="ball-letter">?</div><div class="num" id="ball-num">–</div></div>
+      <p class="lastballs" id="last-balls"></p>
+      <div class="row">
+        <button id="btn-draw" data-i18n="drawBall">Draw a ball</button>
+        <button class="secondary" id="btn-pause" data-i18n="pause">Pause</button>
+        <button class="secondary" id="btn-resume" data-i18n="resume">Resume</button>
+      </div>
+      <p></p>
+      <div class="board" id="board"></div>
+      <p class="status"><span id="called-count">0</span>/75 <span data-i18n="balls">balls</span> · <span data-i18n="patternWord">pattern</span>: <span id="host-pattern"></span> · <span data-i18n="roundWord">round</span> <span id="host-round">1</span></p>
+      <div class="players" id="host-players-game"></div>
+    </div>
+    <div class="card">
+      <h2 data-i18n="settings">Settings</h2>
+      <div class="row">
+        <div><label data-i18n="patternWord">Pattern</label><select id="host-cfg-pattern">
+          <option value="any-line" data-i18n="patAnyShort">Any row/column/diagonal</option>
+          <option value="row" data-i18n="patRowShort">Row only</option><option value="column" data-i18n="patColShort">Column only</option>
+          <option value="diagonal" data-i18n="patDiag">Diagonal only</option><option value="four-corners" data-i18n="patCorners">Four corners</option>
+          <option value="full-card" data-i18n="patFull">Full card</option></select></div>
+        <div><label data-i18n="autoShort">Auto</label><select id="host-cfg-auto">
+          <option value="0">Manual</option><option value="8">8s</option><option value="12">12s</option>
+          <option value="20">20s</option><option value="30">30s</option></select></div>
+      </div>
+      <div class="row">
+        <button class="secondary" id="btn-apply-config" data-i18n="apply">Apply</button>
+        <button class="danger" id="btn-new-round" data-i18n="newRound">New round (new cards)</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- PLAYER -->
+  <section id="view-player" class="hidden">
+    <div id="player-winner"></div>
+    <p class="status"><span data-i18n="room">Room</span> <b id="player-room"></b> · <span id="player-name"></span> · <span data-i18n="cardWord">card</span> <b id="player-cardcode"></b></p>
+    <p class="lastballs" id="player-last"></p>
+    <div class="bingo-card" id="player-card"></div>
+    <p class="status"><span data-i18n="tapToMark">Tap the numbers as they are called. Pattern</span>: <span id="player-pattern"></span></p>
+    <p><button class="big secondary" id="btn-ready">I'm ready ✅</button></p>
+    <p><button class="big" id="btn-bingo" style="background:var(--red);color:#fff;font-size:32px">BINGO! 🎉</button></p>
+    <p class="status" id="player-msg"></p>
+    <div class="card"><h2 data-i18n="whoPlaying">Who is playing</h2><div class="players" id="player-players"></div></div>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// ---- i18n: English default, Portuguese selectable ----
+const STRINGS = {
+  en: {
+    title:'🎄 Christmas Bingo', createRoom:'Create a room (host / TV)', winPattern:'Winning pattern',
+    patAny:'Any row, column or diagonal', patRow:'Row only (horizontal)', patCol:'Column only (vertical)',
+    patDiag:'Diagonal only', patCorners:'Four corners', patFull:'Full card',
+    patAnyShort:'Any row/column/diagonal', patRowShort:'Row only', patColShort:'Column only',
+    autoDraw:'Auto draw', autoManual:'Manual, I press to draw', auto8:'Every 8 seconds', auto12:'Every 12 seconds',
+    auto20:'Every 20 seconds', auto30:'Every 30 seconds', autoShort:'Auto',
+    voiceLabel:'Call the balls out loud (on this device)', create:'Create room',
+    joinRoom:'Join a room', roomCode:'Room code', join:'Join', room:'Room', yourName:'Your name',
+    namePh:'What should we call you when you win?', getCard:'Get my card',
+    scanQr:'Point your phone camera at the QR code, or join with the code:',
+    players:'Players', readyWord:'ready', waitingReady:'Waiting for everyone to join and mark ready…',
+    startGame:'Start the game', drawBall:'Draw a ball', pause:'Pause', resume:'Resume',
+    balls:'balls', patternWord:'pattern', roundWord:'round', settings:'Settings', apply:'Apply',
+    newRound:'New round (new cards)', cardWord:'card',
+    tapToMark:'Tap the numbers as they are called. Pattern', whoPlaying:'Who is playing',
+    nobodyYet:'Nobody has joined yet', bingoOf:'BINGO for', cardParen:'card',
+    allReady:'Everyone is ready, start!', startAnyway:'Start anyway',
+    lastBall:'Last ball', waitingStart:'Waiting to start…',
+    readyOn:'Ready! Tap to undo', readyOff:"I'm ready ✅",
+    free:'FREE', bingoOk:'🎉 BINGO confirmed!', bingoNo:'Pattern not matched yet, check your card.',
+    newRoundConfirm:'New round? Everyone gets a new card.', error:'error',
+    patternLabels:{'any-line':'row, column or diagonal','row':'horizontal row','column':'vertical column','diagonal':'diagonal','four-corners':'four corners','full-card':'full card'},
+    voiceLang:'en-CA',
+  },
+  pt: {
+    title:'🎄 Bingo de Natal', createRoom:'Criar uma sala (host / TV)', winPattern:'Padrão pra ganhar',
+    patAny:'Qualquer linha, coluna ou diagonal', patRow:'Só linha (horizontal)', patCol:'Só coluna (vertical)',
+    patDiag:'Só diagonal', patCorners:'Quatro cantos', patFull:'Cartela cheia',
+    patAnyShort:'Qualquer linha/coluna/diagonal', patRowShort:'Só linha', patColShort:'Só coluna',
+    autoDraw:'Sorteio automático', autoManual:'Manual, eu aperto pra sortear', auto8:'A cada 8 segundos', auto12:'A cada 12 segundos',
+    auto20:'A cada 20 segundos', auto30:'A cada 30 segundos', autoShort:'Automático',
+    voiceLabel:'Cantar as pedras em voz alta (neste aparelho)', create:'Criar sala',
+    joinRoom:'Entrar numa sala', roomCode:'Código da sala', join:'Entrar', room:'Sala', yourName:'Seu nome',
+    namePh:'Como vão te chamar quando você ganhar?', getCard:'Pegar minha cartela',
+    scanQr:'Aponta a câmera do celular pro QR code, ou entra com o código:',
+    players:'Jogadores', readyWord:'prontos', waitingReady:'Esperando o pessoal entrar e marcar pronto…',
+    startGame:'Começar o jogo', drawBall:'Sortear pedra', pause:'Pausar', resume:'Continuar',
+    balls:'pedras', patternWord:'padrão', roundWord:'rodada', settings:'Configuração', apply:'Aplicar',
+    newRound:'Nova rodada (cartelas novas)', cardWord:'cartela',
+    tapToMark:'Toca nos números que saírem pra marcar. Padrão', whoPlaying:'Quem tá jogando',
+    nobodyYet:'Ninguém entrou ainda', bingoOf:'BINGO de', cardParen:'cartela',
+    allReady:'Todo mundo pronto, começar!', startAnyway:'Começar mesmo assim',
+    lastBall:'Última pedra', waitingStart:'Esperando começar…',
+    readyOn:'Pronto(a)! Toca pra desmarcar', readyOff:'Estou pronto(a) ✅',
+    free:'LIVRE', bingoOk:'🎉 BINGO confirmado!', bingoNo:'Ainda não bateu o padrão, confere a cartela.',
+    newRoundConfirm:'Nova rodada? Cartelas novas pra todo mundo.', error:'erro',
+    patternLabels:{'any-line':'linha, coluna ou diagonal','row':'linha horizontal','column':'coluna vertical','diagonal':'diagonal','four-corners':'quatro cantos','full-card':'cartela cheia'},
+    voiceLang:'pt-BR',
+  },
+};
+let lang = localStorage.getItem('bingo-lang') || (navigator.language && navigator.language.startsWith('pt') ? 'pt' : 'en');
+const t = key => STRINGS[lang][key] || STRINGS.en[key] || key;
+function applyLang(){
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
+  document.title = t('title').replace('🎄 ','');
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  $('lang-en').style.outline = lang==='en' ? '2px solid var(--gold)' : '';
+  $('lang-pt').style.outline = lang==='pt' ? '2px solid var(--gold)' : '';
+  if (myCard) drawCard();
+  render();
+}
+$('lang-en').onclick = () => { lang='en'; localStorage.setItem('bingo-lang',lang); applyLang(); };
+$('lang-pt').onclick = () => { lang='pt'; localStorage.setItem('bingo-lang',lang); applyLang(); };
+
+const patternLabel = p => STRINGS[lang].patternLabels[p] || p;
+const letter = n => 'BINGO'[Math.floor((n-1)/15)];
+let state = null, role = null, roomCode = null, hostToken = null, playerToken = null, myCard = null, marked = new Set(), lastSpoken = null, voiceOn = true;
+
+function show(view){ for (const v of ['home','join','host','player']) $('view-'+v).classList.toggle('hidden', v!==view); }
+async function api(path, body){
+  const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body||{})});
+  const data = await r.json().catch(()=>({}));
+  if (!r.ok) throw new Error(data.error || (t('error')+' '+r.status));
+  return data;
+}
+function connect(code){
+  const es = new EventSource(`/api/rooms/${code}/events`);
+  es.onmessage = e => { state = JSON.parse(e.data); render(); };
+  es.onerror = () => { /* EventSource reconnects on its own */ };
+}
+let ttsAudio = null;
+async function speak(text){
+  if (!voiceOn) return;
+  // Try the local TTS configured on the server; any failure falls back to the browser voice.
+  try {
+    const r = await fetch('/api/tts', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text})});
+    if (r.ok){
+      const blob = await r.blob();
+      if (ttsAudio) ttsAudio.pause();
+      ttsAudio = new Audio(URL.createObjectURL(blob));
+      await ttsAudio.play();
+      return;
+    }
+  } catch(e) { /* fallback below */ }
+  if (!('speechSynthesis' in window)) return;
+  const u = new SpeechSynthesisUtterance(text); u.lang = t('voiceLang'); u.rate = 0.95;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+function playersHtml(el){
+  el.innerHTML = state.players.map(p =>
+    `<span class="chip ${p.ready?'ready':''}">${p.ready?'✅':'⏳'} ${escapeHtml(p.name)}${p.wins?` 🏆×${p.wins}`:''}</span>`).join('') || `<span class="status">${t('nobodyYet')}</span>`;
+}
+function escapeHtml(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+function winnerHtml(){
+  if (!state.winners.length) return '';
+  return state.winners.map(w=>`<div class="winner">🎉 ${t('bingoOf')} ${escapeHtml(w.name)}! (${t('cardParen')} ${w.cardCode})</div>`).join('');
+}
+
+function render(){
+  if (!state) return;
+  voiceOn = state.config.voice;
+  if (role === 'host'){
+    $('host-winner').innerHTML = winnerHtml();
+    const ready = state.players.filter(p=>p.ready).length;
+    $('host-ready-count').textContent = `${ready}/${state.players.length}`;
+    playersHtml($('host-players')); playersHtml($('host-players-game'));
+    const inLobby = state.status === 'lobby';
+    $('host-lobby').classList.toggle('hidden', !inLobby);
+    $('host-game').classList.toggle('hidden', inLobby);
+    $('btn-start').disabled = state.players.length === 0;
+    $('btn-start').textContent = ready === state.players.length && ready>0 ? t('allReady') : t('startAnyway');
+    $('host-pattern').textContent = patternLabel(state.config.pattern);
+    $('host-round').textContent = state.round;
+    $('called-count').textContent = state.called.length;
+    if (state.lastBall){
+      $('ball-letter').textContent = letter(state.lastBall);
+      $('ball-num').textContent = state.lastBall;
+      if (lastSpoken !== state.called.length){ lastSpoken = state.called.length; speak(`${letter(state.lastBall)} ${state.lastBall}`); }
+    } else { $('ball-letter').textContent='?'; $('ball-num').textContent='–'; }
+    $('last-balls').textContent = state.called.slice(-6).map(n=>letter(n)+n).join(' · ');
+    $('board').innerHTML = Array.from({length:75},(_,i)=>i+1).map(n =>
+      `<div class="${state.called.includes(n)?'called':''} ${n===state.lastBall?'last':''}">${n}</div>`).join('');
+    $('btn-pause').disabled = state.status !== 'playing';
+    $('btn-resume').disabled = state.status !== 'paused';
+    $('btn-draw').disabled = state.status === 'finished';
+  }
+  if (role === 'player'){
+    $('player-winner').innerHTML = winnerHtml();
+    $('player-pattern').textContent = patternLabel(state.config.pattern);
+    $('player-last').textContent = state.lastBall ? `${t('lastBall')}: ${letter(state.lastBall)} ${state.lastBall}` : t('waitingStart');
+    playersHtml($('player-players'));
+    const me = state.players.find(p=>p.id===localStorage.getItem('bingo-player-id-'+roomCode));
+    if (me) $('btn-ready').textContent = me.ready ? t('readyOn') : t('readyOff');
+    // new round: card changed on the server, fetch it again
+    if (me && me.cardCode !== $('player-cardcode').textContent) rejoin();
+    document.querySelectorAll('.cell[data-n]').forEach(c=>{
+      const n = +c.dataset.n;
+      c.classList.toggle('marked', marked.has(n));
+    });
+  }
+}
+
+async function rejoin(){
+  const data = await api(`/api/rooms/${roomCode}/join`, {playerToken});
+  myCard = data.card; marked = new Set();
+  $('player-cardcode').textContent = data.cardCode;
+  drawCard();
+}
+function drawCard(){
+  const heads = 'BINGO'.split('').map(l=>`<div class="head">${l}</div>`).join('');
+  const cells = myCard.map(n => n===0
+    ? `<div class="cell free">🎄<br>${t('free')}</div>`
+    : `<div class="cell" data-n="${n}">${n}</div>`).join('');
+  $('player-card').innerHTML = heads + cells;
+  document.querySelectorAll('.cell[data-n]').forEach(c=>c.onclick=()=>{
+    const n=+c.dataset.n; marked.has(n)?marked.delete(n):marked.add(n); render();
+  });
+}
+
+// ---- home ----
+$('btn-create').onclick = async () => {
+  const data = await api('/api/rooms', {pattern:$('cfg-pattern').value, autoSeconds:+$('cfg-auto').value, voice:$('cfg-voice').checked});
+  role='host'; roomCode=data.code; hostToken=data.hostToken;
+  localStorage.setItem('bingo-host-'+roomCode, hostToken);
+  history.replaceState(null,'','/r/'+roomCode+'?host=1');
+  $('host-code').textContent = roomCode;
+  $('host-qr').src = `/api/rooms/${roomCode}/qr.svg`;
+  $('host-joinurl').textContent = data.joinUrl;
+  $('host-cfg-pattern').value = $('cfg-pattern').value;
+  $('host-cfg-auto').value = $('cfg-auto').value;
+  show('host'); connect(roomCode);
+};
+$('btn-goto-join').onclick = () => {
+  const code = $('join-code').value.trim().toUpperCase();
+  if (code.length===4) location.href = '/r/'+code;
+};
+
+// ---- join / player ----
+$('btn-join').onclick = async () => {
+  try {
+    const saved = localStorage.getItem('bingo-player-'+roomCode);
+    const data = await api(`/api/rooms/${roomCode}/join`, {name:$('join-name').value, playerToken: saved || undefined});
+    role='player'; playerToken=data.playerToken; myCard=data.card;
+    localStorage.setItem('bingo-player-'+roomCode, playerToken);
+    localStorage.setItem('bingo-player-id-'+roomCode, data.playerId);
+    $('player-room').textContent = roomCode;
+    $('player-name').textContent = data.name;
+    $('player-cardcode').textContent = data.cardCode;
+    drawCard(); show('player'); connect(roomCode);
+  } catch(e){ $('join-error').textContent = e.message; }
+};
+$('btn-ready').onclick = async () => {
+  const me = state && state.players.find(p=>p.id===localStorage.getItem('bingo-player-id-'+roomCode));
+  await api(`/api/rooms/${roomCode}/ready`, {playerToken, ready: !(me && me.ready)});
+};
+$('btn-bingo').onclick = async () => {
+  const data = await api(`/api/rooms/${roomCode}/bingo`, {playerToken});
+  $('player-msg').textContent = data.ok ? t('bingoOk') : t('bingoNo');
+};
+
+// ---- host controls ----
+const hostApi = (action, extra) => api(`/api/rooms/${roomCode}/${action}`, {hostToken, ...(extra||{})});
+$('btn-start').onclick = () => hostApi('start');
+$('btn-draw').onclick = () => hostApi('draw');
+$('btn-pause').onclick = () => hostApi('pause');
+$('btn-resume').onclick = () => hostApi('resume');
+$('btn-new-round').onclick = () => { if (confirm(t('newRoundConfirm'))) hostApi('new-round'); };
+$('btn-apply-config').onclick = () => hostApi('config', {pattern:$('host-cfg-pattern').value, autoSeconds:+$('host-cfg-auto').value});
+
+// ---- boot from URL /r/CODE ----
+applyLang();
+(function boot(){
+  const m = location.pathname.match(/^\/r\/([A-Za-z0-9]{4})/);
+  if (!m) return show('home');
+  roomCode = m[1].toUpperCase();
+  const savedHost = localStorage.getItem('bingo-host-'+roomCode);
+  if (new URLSearchParams(location.search).get('host') && savedHost){
+    role='host'; hostToken=savedHost;
+    $('host-code').textContent = roomCode;
+    $('host-qr').src = `/api/rooms/${roomCode}/qr.svg`;
+    $('host-joinurl').textContent = location.origin + '/r/' + roomCode;
+    show('host'); connect(roomCode);
+  } else {
+    $('join-room-code').textContent = roomCode;
+    show('join');
+    if (localStorage.getItem('bingo-player-'+roomCode)) $('btn-join').click(); // reconnect directly
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+'use strict';
+const assert = require('assert');
+process.env.PORT = '0';
+const { server } = require('../server.js');
+
+async function main() {
+  await new Promise(r => server.listen(0, r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = async (path, body) => {
+    const r = await fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    return { status: r.status, data: await r.json() };
+  };
+
+  const health = await (await fetch(base + '/healthz')).json();
+  assert.equal(health.ok, true);
+
+  const room = await post('/api/rooms', { pattern: 'any-line', autoSeconds: 0 });
+  assert.equal(room.status, 201);
+  const { code, hostToken } = room.data;
+  assert.match(code, /^[A-Z0-9]{4}$/);
+
+  const qr = await fetch(`${base}/api/rooms/${code}/qr.svg`);
+  assert.equal(qr.status, 200);
+  assert.match(await qr.text(), /<svg/);
+
+  const ana = await post(`/api/rooms/${code}/join`, { name: 'Ana' });
+  const bob = await post(`/api/rooms/${code}/join`, { name: 'Bob' });
+  assert.equal(ana.data.card.length, 25);
+  assert.equal(ana.data.card[12], 0);
+  // columns within the right ranges
+  ana.data.card.forEach((n, i) => { if (n) { const c = i % 5; assert.ok(n > c * 15 && n <= (c + 1) * 15, `n=${n} col=${c}`); } });
+
+  // reconnect keeps the same card
+  const ana2 = await post(`/api/rooms/${code}/join`, { playerToken: ana.data.playerToken });
+  assert.deepEqual(ana2.data.card, ana.data.card);
+
+  await post(`/api/rooms/${code}/ready`, { playerToken: ana.data.playerToken, ready: true });
+  await post(`/api/rooms/${code}/ready`, { playerToken: bob.data.playerToken, ready: true });
+
+  // players cannot draw
+  const forbidden = await post(`/api/rooms/${code}/draw`, { playerToken: ana.data.playerToken });
+  assert.equal(forbidden.status, 403);
+
+  await post(`/api/rooms/${code}/start`, { hostToken });
+
+  // false bingo before enough balls
+  const fake = await post(`/api/rooms/${code}/bingo`, { playerToken: ana.data.playerToken });
+  assert.equal(fake.data.ok, false);
+
+  // draw until someone can call bingo (max 75)
+  let winner = null;
+  for (let i = 0; i < 75 && !winner; i++) {
+    await post(`/api/rooms/${code}/draw`, { hostToken });
+    for (const p of [ana.data, bob.data]) {
+      const r = await post(`/api/rooms/${code}/bingo`, { playerToken: p.playerToken });
+      if (r.data.ok) { winner = p; break; }
+    }
+  }
+  assert.ok(winner, 'someone should have won within 75 balls');
+
+  const state = await (await fetch(`${base}/api/rooms/${code}/state`)).json();
+  assert.equal(state.winners.length, 1);
+  assert.equal(state.status, 'paused');
+
+  // new round clears balls and deals new cards
+  await post(`/api/rooms/${code}/new-round`, { hostToken });
+  const state2 = await (await fetch(`${base}/api/rooms/${code}/state`)).json();
+  assert.equal(state2.called.length, 0);
+  assert.equal(state2.round, 2);
+  assert.equal(state2.status, 'lobby');
+
+  console.log('smoke test OK - room', code, 'winner after', state.winners[0].atBall, 'balls');
+  server.close();
+}
+main().catch(e => { console.error(e); process.exit(1); });
