@@ -134,7 +134,9 @@
   @media (prefers-reduced-motion:reduce){.flakes,.pop{animation:none}}
   /* Themes: christmas (default), newyear (gold on black, fireworks), normal (clean) */
   body[data-theme=newyear]{--night:#0b0b14;--dusk:#2a2140;--red:#b8860b;--gold:#ffd700}
-  body[data-theme=newyear] .sky svg{display:none}
+  body[data-theme=newyear] .sky svg,body[data-theme=newyear] .flakes{display:none}
+  body[data-theme=newyear] #btn-bingo{box-shadow:0 4px 0 #6b4e06}
+  #fireworks{position:absolute;inset:0;width:100%;height:100%;display:none} body[data-theme=newyear] #fireworks{display:block}
   body[data-theme=normal]{--night:#1d3557;--dusk:#457b9d;--red:#c8142f}
   body[data-theme=normal] .sky svg,body[data-theme=normal] .flakes{display:none}
   .suspense{font:400 clamp(20px,5vw,32px)/1.1 var(--display);color:var(--gold);text-shadow:0 2px 0 rgba(0,0,0,.35);animation:groove .5s ease-in-out infinite alternate}
@@ -142,14 +144,14 @@
 </head>
 <body>
 <div class="sky" aria-hidden="true">
-  <div class="flakes far"></div><div class="flakes"></div>
+  <div class="flakes far"></div><div class="flakes"></div><canvas id="fireworks"></canvas>
   <svg id="sky-hills" viewBox="0 0 1200 220" preserveAspectRatio="xMidYMax slice"><defs><path id="pine" d="M0-120 26-78H14L38-40H22L50 0H-50L-22-40H-38L-14-78H-26Z"/></defs>
     <path fill="#8fb0d6" d="M0 120Q200 50 430 105T860 85T1200 110V220H0Z"/>
     <g fill="#1b4a4a"><use href="#pine" x="120" y="150"/><use href="#pine" transform="translate(210 158) scale(.7)"/><use href="#pine" transform="translate(520 150) scale(.8)"/><use href="#pine" x="660" y="160"/><use href="#pine" transform="translate(1010 150) scale(.75)"/><use href="#pine" x="1110" y="165"/></g>
     <path fill="#e6eff9" d="M0 160Q260 110 560 155T1200 140V220H0Z"/></svg>
 </div>
 <div class="wrap">
-  <header><h1 data-i18n="title">Christmas Bingo</h1>
+  <header><h1>Christmas Bingo</h1>
     <div class="langs"><button id="btn-home" class="hidden">🏠</button><button id="lang-en" aria-label="English">EN</button><button id="lang-pt" aria-label="Português">PT</button></div></header>
 
   <section id="view-home" class="home">
@@ -287,14 +289,22 @@ const STRINGS = {
 };
 let lang = localStorage.getItem('bingo-lang') || (navigator.language && navigator.language.startsWith('pt') ? 'pt' : 'en');
 const t = key => STRINGS[lang][key] || STRINGS.en[key] || key;
+const FREE = {christmas:'🎄', newyear:'🥂', normal:'⭐'};
+// Colours and scenery (CSS), the name of the game and the free square follow the theme.
+function setTheme(theme){
+  const changed = document.body.dataset.theme !== theme;
+  document.body.dataset.theme = theme;
+  document.title = document.querySelector('h1').textContent = t('titles')[theme] || t('title');
+  if (changed && myCard) drawCard();
+}
 function applyLang(){
   document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
-  document.title = t('title');
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll('[data-secs]').forEach(el => { el.textContent = t('everySecs')(el.dataset.secs); });
   document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
   $('lang-en').setAttribute('aria-pressed', lang==='en'); $('lang-pt').setAttribute('aria-pressed', lang==='pt');
   $('btn-home').title = t('home'); $('btn-home').setAttribute('aria-label', t('home'));
+  setTheme(document.body.dataset.theme || 'christmas');
   if (myCard) drawCard();
   renderBack(); renderVoices(); render();
 }
@@ -478,8 +488,7 @@ function buildBoard(){
 function render(){
   if (!state) return;
   voiceOn = state.config.voice;
-  document.body.dataset.theme = state.config.theme || 'christmas';
-  document.title = t('titles')[state.config.theme] || t('title');
+  setTheme(state.config.theme || 'christmas');
   const susp = $('host-suspense');
   if (susp) { susp.textContent = t('suspense'); susp.classList.toggle('hidden', !(role === 'host' && state.suspense)); }
   const last = state.lastBall, called = new Set(state.called);
@@ -556,7 +565,7 @@ async function rejoin(){
 function drawCard(){
   const L = i => 'BINGO'[i%5];
   $('player-card').innerHTML = [...'BINGO'].map(l=>`<div class="head ${l}">${l}</div>`).join('') + myCard.map((n,i) => n===0
-    ? `<div class="cell free" role="img" aria-label="${t('free')}">🎄</div>`
+    ? `<div class="cell free" role="img" aria-label="${t('free')}">${FREE[document.body.dataset.theme] || FREE.christmas}</div>`
     : `<button class="cell ${L(i)}" data-n="${n}">${n}</button>`).join('');
 }
 $('player-card').onclick = e => {
@@ -579,6 +588,7 @@ function prefill(){
   if (typeof s.recent === 'boolean') $('cfg-recent').checked = s.recent;
   if (typeof s.tell === 'boolean') $('cfg-tell').checked = s.tell;
   if (has('cfg-theme', s.theme)) $('cfg-theme').value = s.theme;
+  document.body.dataset.theme = $('cfg-theme').value;
 }
 // The last room this device hosted or played in, offered on the home page while it still exists.
 function remember(host){ if (roomCode !== 'XYZW') localStorage.setItem('bingo-last', JSON.stringify({code:roomCode, host})); }
@@ -647,13 +657,107 @@ $('host-cfg-pattern').onchange = $('host-cfg-auto').onchange = $('host-cfg-recen
   hostApi('config', {pattern, autoSeconds:auto, showRecent:recent, tellWin:tell, theme:$('host-cfg-theme').value});
 };
 
+// ---- New Year theme: silent fireworks behind everything ----
+// Runs only while that theme is on and the page is visible, at 30 frames a second at most.
+(function fireworks(){
+  const cv = $('fireworks'), g = cv.getContext('2d'), TAU = Math.PI*2;
+  const COLORS = ['#ff4d5e','#ffb02e','#ffe14d','#4dff88','#3fd0ff','#5a8bff','#b06bff','#ff6bd6'], SILVER = '#e8f0ff', GOLD = '#ffd27a';
+  const rnd = (a,b) => a + Math.random()*(b-a), pick = list => list[Math.floor(Math.random()*list.length)];
+  const still = matchMedia('(prefers-reduced-motion:reduce)');
+  let W = 0, H = 0, unit = 1, rockets = [], sparks = [], frame = 0, before = 0, next = 0, lastShape = '';
+  function size(){
+    const ratio = Math.min(devicePixelRatio || 1, 1.5);
+    W = cv.clientWidth; H = cv.clientHeight; unit = Math.min(1.25, Math.max(.8, Math.min(W, H)/480))*1.2;
+    cv.width = W*ratio; cv.height = H*ratio; g.setTransform(ratio, 0, 0, ratio, 0, 0); g.lineCap = 'round';
+  }
+  // Speeds are in pixels per second. drag slows the sparks, fall pulls them down.
+  function spark(x, y, angle, speed, color, life, more){
+    sparks.push({x, y, px:x, py:y, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed, color, life, age:0, drag:1.7, fall:42, width:2.3, ...more});
+  }
+  const SHAPES = {
+    ball(x, y, a){ for (let i=0;i<70;i++) spark(x, y, rnd(0,TAU), Math.sqrt(Math.random())*210*unit, a, rnd(1.1,1.7)); },
+    twoColors(x, y, a, b){
+      for (let i=0;i<44;i++) spark(x, y, i/44*TAU, 215*unit, a, rnd(1.4,1.7));
+      for (let i=0;i<26;i++) spark(x, y, i/26*TAU, 110*unit, b, rnd(1.3,1.6), {width:2.6});
+    },
+    ring(x, y, a, b){ // a circle seen at an angle, around a bright heart
+      const tilt = rnd(0,Math.PI), flat = rnd(.35,.95);
+      for (let i=0;i<52;i++){ const t = i/52*TAU, u = Math.cos(t), v = Math.sin(t)*flat;
+        spark(x, y, Math.atan2(v,u)+tilt, Math.hypot(u,v)*205*unit, a, rnd(1.4,1.6), {fall:26}); }
+      for (let i=0;i<16;i++) spark(x, y, rnd(0,TAU), rnd(10,60)*unit, b, rnd(.9,1.3));
+    },
+    star(x, y, a, b){
+      const turn = rnd(-.3,.3) - Math.PI/2, tip = k => { const t = turn + k*Math.PI/5, l = k%2 ? .42 : 1; return [Math.cos(t)*l, Math.sin(t)*l]; };
+      for (let k=0;k<10;k++){ const [x1,y1] = tip(k), [x2,y2] = tip(k+1);
+        for (let i=0;i<8;i++){ const u = x1+(x2-x1)*i/8, v = y1+(y2-y1)*i/8; spark(x, y, Math.atan2(v,u), Math.hypot(u,v)*225*unit, a, 1.7, {fall:20, width:2.4}); } }
+      for (let i=0;i<14;i++) spark(x, y, rnd(0,TAU), rnd(10,50)*unit, b, 1.2);
+    },
+    silver(x, y){ // glitters while it opens
+      for (let i=0;i<80;i++) spark(x, y, rnd(0,TAU), rnd(40,220)*unit, SILVER, rnd(1.3,2.1), {twinkle:true, width:1.8});
+    },
+    willow(x, y){ // long drooping branches
+      const color = pick([SILVER, GOLD]);
+      for (let i=0;i<46;i++) spark(x, y, rnd(0,TAU), rnd(90,190)*unit, color, rnd(2.1,2.9), {fall:85, drag:1.35, width:1.5});
+    },
+  };
+  function launch(){
+    const x = rnd(.08,.92)*W, y = (W < 700 && Math.random() < .6 ? rnd(.8,.93) : rnd(.08,.5))*H, time = rnd(.8,1.15);
+    rockets.push({x, y:H+8, px:x, py:H+8, vx:rnd(-14,14), top:y, speed:Math.max(180, (H+8-y)/time)});
+  }
+  function explode(x, y){
+    const shape = pick(Object.keys(SHAPES).filter(k => k !== lastShape)); lastShape = shape;
+    const a = pick(COLORS), b = pick([...COLORS.filter(c => c !== a), SILVER]);
+    SHAPES[shape](x, y, a, b);
+  }
+  function line(o, color, width, alpha){
+    g.globalAlpha = alpha; g.strokeStyle = color; g.lineWidth = width;
+    g.beginPath(); g.moveTo(o.px, o.py); g.lineTo(o.x, o.y); g.stroke();
+  }
+  function tick(now){
+    frame = requestAnimationFrame(tick);
+    if (now - before < 30) return;
+    const dt = Math.min(.05, (now-before)/1000); before = now;
+    // fade what is already drawn: that is what leaves the trails
+    g.globalCompositeOperation = 'destination-out'; g.globalAlpha = .17; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'lighter';
+    if (now > next && rockets.length + sparks.length/70 < 5){
+      launch(); if (Math.random() < .3) launch();
+      next = now + rnd(650,1500);
+    }
+    rockets = rockets.filter(o => {
+      o.px = o.x; o.py = o.y; o.x += o.vx*dt; o.y -= o.speed*dt;
+      line(o, GOLD, 2, .8);
+      if (o.y > o.top) return true;
+      explode(o.x, o.y); return false;
+    });
+    sparks = sparks.filter(o => {
+      if ((o.age += dt) >= o.life) return false;
+      const slow = Math.exp(-o.drag*dt);
+      o.vx *= slow; o.vy = o.vy*slow + o.fall*dt;
+      o.px = o.x; o.py = o.y; o.x += o.vx*dt; o.y += o.vy*dt;
+      line(o, o.color, o.width, Math.min(1, (1-o.age/o.life)*1.6) * (o.twinkle && o.age > .4 ? Math.random() : 1));
+      return true;
+    });
+    g.globalAlpha = 1;
+  }
+  function update(){
+    cancelAnimationFrame(frame); frame = 0;
+    if (document.body.dataset.theme !== 'newyear' || document.hidden || still.matches){ rockets = []; sparks = []; g.clearRect(0, 0, W, H); return; }
+    size(); before = performance.now(); next = 0; frame = requestAnimationFrame(tick);
+  }
+  new MutationObserver(records => { if (records.some(r => r.oldValue !== document.body.dataset.theme)) update(); }).observe(document.body, {attributes:true, attributeFilter:['data-theme'], attributeOldValue:true});
+  document.addEventListener('visibilitychange', update); still.addEventListener('change', update);
+  addEventListener('resize', () => { if (frame && (cv.clientWidth !== W || cv.clientHeight !== H)) size(); });
+  update();
+})();
+
 // ---- boot from URL /r/CODE ----
 loadVoices();
 (function(){ const m = new Date().getMonth(), d = new Date().getDate();
   const byDate = (m === 11 && d >= 26) || (m === 0 && d <= 2) ? 'newyear' : (m === 11 ? 'christmas' : 'normal');
   if (!$('cfg-theme').value || !localStorage.getItem('bingo-setup')) $('cfg-theme').value = byDate;
   document.body.dataset.theme = $('cfg-theme').value;
-  $('cfg-theme').addEventListener('change', () => { document.body.dataset.theme = $('cfg-theme').value; });
+  $('cfg-theme').addEventListener('change', () => setTheme($('cfg-theme').value));
 })(); document.querySelector('details').ontoggle = loadVoices; // new voices appear once recorded
 prefill(); applyLang();
 (function boot(){
