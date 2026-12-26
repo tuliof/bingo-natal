@@ -149,6 +149,22 @@ async function main() {
   await sleep(5300);
   assert.equal(await wins(lone), true, 'lone player gets the ball');
 
+  // pausing during the suspense cancels it, and no drumroll comes while paused
+  await post(T + '/new-round', host);
+  await post(T + '/config', { ...host, autoSeconds: 3 });
+  await sleep(3400);
+  assert.equal((await testState()).suspense, true, 'suspense before a ball that could win');
+  await post(T + '/pause', host);
+  assert.equal((await testState()).suspense, false, 'pause cancels the suspense');
+  await post(T + '/resume', host);
+  await sleep(1000);
+  await post(T + '/pause', host); // before the suspense starts
+  await sleep(2600);
+  const paused = await testState();
+  assert.equal(paused.suspense, false, 'no suspense while paused');
+  assert.equal(paused.status, 'paused');
+  await post(T + '/config', { ...host, autoSeconds: 0 });
+
   console.log('smoke test OK - room', code, 'winner after', state.winners[0].atBall, 'balls');
   server.close(); server.closeAllConnections();
 }

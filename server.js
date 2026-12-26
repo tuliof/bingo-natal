@@ -105,9 +105,15 @@ function broadcast(room) {
   for (const res of room.listeners) { try { res.write(data); } catch {} }
 }
 const SUSPENSE_MS = 3200; // drumroll window before a ball that could end the round
-function scheduleAuto(room, ms = room.config.autoSeconds * 1000) {
+// Cancels the next draw and the suspense that announces it.
+function stopDraw(room) {
   clearTimeout(room.timer); clearTimeout(room.suspenseTimer);
   room.suspense = false;
+}
+function scheduleAuto(room, ms = room.config.autoSeconds * 1000) {
+  const wasTense = room.suspense;
+  stopDraw(room);
+  if (wasTense) broadcast(room);
   if (room.status !== 'playing' || room.config.autoSeconds <= 0) return;
   // Someone is one ball away: stretch this draw and flag suspense for the last
   // seconds so the host screen can drumroll. The draw itself stays random.
@@ -177,7 +183,7 @@ function testRound(room) {
 // Alone in the test room, nobody can press "draw": the server plays the host.
 function testAutoplay(room) {
   if (room.hosts) return; // a connected host's own timer (if any) keeps running
-  clearTimeout(room.timer);
+  stopDraw(room);
   room.timer = setTimeout(() => { if (!room.hosts) drawBall(room); }, 5000);
 }
 function newRound(room) {
@@ -189,7 +195,7 @@ function newRound(room) {
   for (const p of room.players.values()) {
     p.card = dealCard(room); p.cardCode = rand(2).toUpperCase();
   }
-  clearTimeout(room.timer);
+  stopDraw(room);
   broadcast(room);
 }
 
@@ -282,12 +288,12 @@ async function handle(req, res) {
       res.write(`data: ${JSON.stringify(publicState(room))}\n\n`);
       room.listeners.add(res);
       const hosting = url.searchParams.get('hostToken') === room.hostToken;
-      if (hosting && room.hosts++ === 0 && room.test) { clearTimeout(room.timer); broadcast(room); scheduleAuto(room); }
+      if (hosting && room.hosts++ === 0 && room.test) { stopDraw(room); broadcast(room); scheduleAuto(room); }
       const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch {} }, 25000);
       req.on('close', () => {
         clearInterval(ping); room.listeners.delete(res);
         // the last host left the test room: stop automatic drawing, or a forgotten room draws forever
-        if (hosting && --room.hosts === 0 && room.test) { room.config = { ...room.config, autoSeconds: 0 }; clearTimeout(room.timer); }
+        if (hosting && --room.hosts === 0 && room.test) { room.config = { ...room.config, autoSeconds: 0 }; stopDraw(room); }
       });
       return;
     }
@@ -319,7 +325,7 @@ async function handle(req, res) {
       player.wins += 1;
       room.winners.push({ playerId: player.id, name: player.name, cardCode: player.cardCode, atBall: room.called.length });
       room.status = 'paused';
-      clearTimeout(room.timer);
+      stopDraw(room);
       broadcast(room);
       return sendJson(res, 200, { ok: true });
     }
@@ -337,7 +343,7 @@ async function handle(req, res) {
         if (room.status === 'lobby') { room.status = 'playing'; broadcast(room); scheduleAuto(room); }
       }
       if (action === 'draw') { if (room.status === 'lobby' || room.status === 'paused') room.status = 'playing'; drawBall(room); }
-      if (action === 'pause') { if (room.status === 'playing') { room.status = 'paused'; clearTimeout(room.timer); broadcast(room); } }
+      if (action === 'pause') { if (room.status === 'playing') { room.status = 'paused'; stopDraw(room); broadcast(room); } }
       if (action === 'resume') { if (room.status === 'paused') { room.status = 'playing'; broadcast(room); scheduleAuto(room); } }
       // the caller is still talking about this ball: next automatic draw in body.ms
       if (action === 'hold' && body.ball === room.called[room.called.length - 1]) scheduleAuto(room, Math.min(12000, Math.max(0, Number(body.ms) || 0)));
@@ -363,7 +369,7 @@ const server = http.createServer((req, res) => {
 // cleanup rooms idle > 12h
 setInterval(() => {
   const cutoff = Date.now() - 12 * 3600 * 1000;
-  for (const [code, room] of rooms) if (room.createdAt < cutoff) { clearTimeout(room.timer); rooms.delete(code); }
+  for (const [code, room] of rooms) if (room.createdAt < cutoff) { stopDraw(room); rooms.delete(code); }
 }, 3600 * 1000).unref();
 
 if (require.main === module) {

@@ -315,10 +315,11 @@ function connect(code){
   es.onerror = () => { /* EventSource reconnects on its own */ };
 }
 // Phones (iOS above all) only let an <audio> element play later on its own if that same
-// element was first played inside a tap. So: one element for the whole game, unlocked by
+// element was first played inside a tap. So: a few elements for the whole game, unlocked by
 // the first tap anywhere, and a button to recover if the browser still refuses.
 const player = new Audio();
 const shouter = new Audio(); // the voice over the victory music
+const drummer = new Audio(); // the drumroll before a ball that could win
 let audioUnlocked = false, speakSeq = 0;
 function silentWav(){
   const b = new DataView(new ArrayBuffer(844)), str = (o,x) => [...x].forEach((c,i) => b.setUint8(o+i, c.charCodeAt(0)));
@@ -329,12 +330,20 @@ function silentWav(){
 function unlockAudio(){
   if (audioUnlocked) return;
   audioUnlocked = true;
-  for (const a of [player, shouter]){
+  for (const a of [player, shouter, drummer]){
     a.src = silentWav();
     a.play().catch(e => { if (e.name === 'NotAllowedError') audioUnlocked = false; });
   }
 }
 document.addEventListener('click', unlockAudio, true);
+let drumming = false;
+function drumroll(on){
+  if (on === drumming) return;
+  drumming = on;
+  if (!on) return drummer.pause();
+  drummer.src = '/public/drumroll.mp3';
+  drummer.play().catch(e => { if (e.name === 'NotAllowedError'){ audioUnlocked = false; $('btn-sound').classList.remove('hidden'); } });
+}
 async function playClip(blob){
   if (player.src.startsWith('blob:')) URL.revokeObjectURL(player.src);
   player.src = URL.createObjectURL(blob);
@@ -478,7 +487,7 @@ function render(){
   document.title = t('titles')[state.config.theme] || t('title');
   const susp = $('host-suspense');
   if (susp) { susp.textContent = t('suspense'); susp.classList.toggle('hidden', !(role === 'host' && state.suspense)); }
-  if (role === 'host' && state.suspense && !window._drumming) { window._drumming = true; const a = new Audio('/public/drumroll.mp3'); a.play().catch(()=>{}); setTimeout(()=>window._drumming=false, 3400); }
+  drumroll(role === 'host' && !!state.suspense);
   const last = state.lastBall, called = new Set(state.called);
   // null = first state after loading the page: do not replay an old victory
   if (winsSeen !== null && state.winners.length > winsSeen) celebrate(state.winners[state.winners.length-1]);
