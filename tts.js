@@ -36,7 +36,18 @@ const PACKS = [ // pre-recorded announcer packs in public/voices-audio/<id>/<bal
   { id: 'david', label: 'David' }, { id: 'leo', label: 'Léo' },
   { id: 'celina', label: 'Celina' }, { id: 'maria', label: 'Maria' },
 ];
-const packFile = (id, name) => path.join(__dirname, 'public', 'voices-audio', id, name + '.mp3');
+const packCache = {};
+function packClip(id, name) { // slice one ball out of the voice's sprite mp3 (64kbps CBR)
+  if (!packCache[id]) packCache[id] = {
+    audio: fs.readFileSync(path.join(__dirname, 'public', 'voices-audio', id + '.mp3')),
+    offsets: JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'voices-audio', id + '.json'), 'utf8')),
+  };
+  const { audio, offsets } = packCache[id];
+  const [start, dur] = offsets[name === 'win' ? 75 : name - 1];
+  let from = Math.floor(start * 8000);
+  while (from < audio.length - 1 && !(audio[from] === 0xff && (audio[from + 1] & 0xe0) === 0xe0)) from++;
+  return Promise.resolve(audio.subarray(from, Math.min(audio.length, Math.ceil((start + dur) * 8000) + 4096)));
+}
 const enabled = !!cfg.baseUrl || PACKS.length > 0;
 
 const memory = new Map(); // key -> Buffer
@@ -94,7 +105,7 @@ function fetchClip(c) {
 // Audio Buffer calling ball n: a random fun call among those already generated (one voice,
 // or any voice when voiceId is not in the list), else a plain call. quick = plain only.
 function call(n, lang, voiceId, quick) {
-  if (lang === 'pt' && PACKS.some((v) => v.id === voiceId)) return fs.promises.readFile(packFile(voiceId, n));
+  if (lang === 'pt' && PACKS.some((v) => v.id === voiceId)) return packClip(voiceId, n);
   const { plain, fun } = CLIPS[lang][n];
   const i = VOICES[lang].findIndex((v) => v.id === voiceId);
   const pick = (list) => list[crypto.randomInt(list.length)];
@@ -106,7 +117,7 @@ function call(n, lang, voiceId, quick) {
 }
 // Victory shout; rejects when none is recorded yet (the music plays anyway).
 function win(lang, voiceId) {
-  if (lang === 'pt' && PACKS.some((v) => v.id === voiceId)) return fs.promises.readFile(packFile(voiceId, 'win'));
+  if (lang === 'pt' && PACKS.some((v) => v.id === voiceId)) return packClip(voiceId, 'win');
   const i = VOICES[lang].findIndex((v) => v.id === voiceId);
   const options = (i >= 0 ? WIN_CLIPS[lang][i] : WIN_CLIPS[lang].flat()).filter(isReady);
   return options.length ? fetchClip(options[crypto.randomInt(options.length)]) : Promise.reject(new Error('not recorded yet'));
