@@ -13,6 +13,7 @@ const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
 
 
 const PATTERNS = ['row', 'column', 'diagonal', 'four-corners', 'full-card', 'any-line'];
+const THEMES = ['christmas', 'newyear', 'normal'];
 const rooms = new Map(); // code -> room
 // Permanent practice room: everyone is one ball away from winning and the next ball is that one.
 // Its host token is public on purpose (/r/XYZW?host=1).
@@ -68,6 +69,20 @@ function hasBingo(room, player) {
     cells.every(i => player.card[i] === 0 || called.has(player.card[i])));
 }
 
+// Players one ball away from the winning pattern, and the balls that would do it.
+function oneAway(room) {
+  const called = new Set(room.called), cells = patternCells(room.config.pattern);
+  let players = 0; const balls = new Set();
+  for (const p of room.players.values()) {
+    const mine = new Set();
+    for (const line of cells) {
+      const missing = line.map(i => p.card[i]).filter(n => n !== 0 && !called.has(n));
+      if (missing.length === 1) mine.add(missing[0]);
+    }
+    if (mine.size) { players++; mine.forEach(n => balls.add(n)); }
+  }
+  return { players, balls };
+}
 function publicState(room) {
   return {
     code: room.code,
@@ -80,6 +95,7 @@ function publicState(room) {
       wins: p.wins, cardCode: p.cardCode,
     })),
     winners: room.winners,
+    suspense: !!room.suspense, oneAway: room.status === 'playing' ? oneAway(room).players : 0,
     round: room.round,
     ...(room.test ? { test: true, hosted: room.hosts > 0 } : {}),
   };
@@ -88,17 +104,24 @@ function broadcast(room) {
   const data = `data: ${JSON.stringify(publicState(room))}\n\n`;
   for (const res of room.listeners) { try { res.write(data); } catch {} }
 }
+const SUSPENSE_MS = 3200; // drumroll window before a ball that could end the round
 function scheduleAuto(room, ms = room.config.autoSeconds * 1000) {
-  clearTimeout(room.timer);
-  if (room.status === 'playing' && room.config.autoSeconds > 0) {
-    room.timer = setTimeout(() => { drawBall(room); }, ms);
-  }
+  clearTimeout(room.timer); clearTimeout(room.suspenseTimer);
+  room.suspense = false;
+  if (room.status !== 'playing' || room.config.autoSeconds <= 0) return;
+  // Someone is one ball away: stretch this draw and flag suspense for the last
+  // seconds so the host screen can drumroll. The draw itself stays random.
+  const tense = room.config.autoSeconds >= 3 && oneAway(room).players > 0 && room.called.length > 0;
+  const delay = tense ? ms + SUSPENSE_MS : ms;
+  if (tense) room.suspenseTimer = setTimeout(() => { room.suspense = true; broadcast(room); }, Math.max(0, delay - SUSPENSE_MS));
+  room.timer = setTimeout(() => { drawBall(room); }, delay);
 }
 function drawBall(room) {
   if (room.status !== 'playing') return null;
   const remaining = room.deck.filter(n => !room.called.includes(n));
   if (!remaining.length) { room.status = 'finished'; broadcast(room); return null; }
   const ball = room.test && remaining.includes(room.test.ball) ? room.test.ball : remaining[crypto.randomInt(remaining.length)];
+  room.suspense = false;
   room.called.push(ball);
   broadcast(room);
   scheduleAuto(room);
@@ -120,9 +143,10 @@ function readConfig(body, base) {
     autoSeconds: body.autoSeconds === undefined ? base.autoSeconds : Math.min(120, Math.max(0, parseInt(body.autoSeconds, 10) || 0)),
     voice: body.voice === undefined ? base.voice : !!body.voice,
     showRecent: body.showRecent === undefined ? base.showRecent : !!body.showRecent, // last balls on the players' phones
+    theme: THEMES.includes(body.theme) ? body.theme : base.theme,
   };
 }
-const DEFAULTS = { pattern: 'any-line', autoSeconds: 0, voice: true, showRecent: false };
+const DEFAULTS = { pattern: 'any-line', autoSeconds: 0, voice: true, showRecent: false, theme: 'christmas' };
 function findRoom(code) {
   if (code === TEST_CODE && !rooms.has(code)) testRound(newRoom(code, { ...DEFAULTS }, TEST_HOST_TOKEN));
   return rooms.get(code);
@@ -188,12 +212,12 @@ function readBody(req) {
     req.on('close', () => resolve({})); // aborted or oversized body
   });
 }
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.txt': 'text/plain; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8' };
 function serveStatic(res, file) {
   const full = path.join(__dirname, 'public', file);
   fs.readFile(full, (err, buf) => {
     if (err) { res.writeHead(404); return res.end('not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': /\.(woff2|mp3)$/.test(file) ? 'public, max-age=31536000, immutable' : 'no-cache' });
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': /\.(woff2|mp3|webp)$/.test(file) ? 'public, max-age=31536000, immutable' : 'no-cache' });
     res.end(buf);
   });
 }

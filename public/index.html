@@ -46,6 +46,18 @@
   #join-code{text-transform:uppercase;text-align:center;font:400 30px/1 var(--display);letter-spacing:.25em}
   #join-error{color:var(--red);margin:8px 0 0}
 
+
+  /* Announcer picker: avatar cards, tap to select and hear a preview */
+  .voice{margin:0 0 14px} .voice>span{display:block;margin-bottom:8px}
+  .voice-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .voice-card{position:relative;padding:0;background:#e4ecf8;color:var(--ink);border-radius:12px;overflow:hidden;text-align:center;box-shadow:none}
+  .voice-card img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+  .voice-card .vname{display:block;padding:6px 2px 2px;font:400 15px/1 var(--display)}
+  .voice-card .vdesc{display:block;padding:0 4px 8px;font-size:11px;line-height:1.25;color:var(--soft)}
+  .voice-card[aria-pressed=true]{outline:3px solid var(--red);outline-offset:-3px}
+  .voice-card[aria-pressed=true]::after{content:"✓";position:absolute;top:6px;left:6px;width:26px;height:26px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-size:15px;font-weight:800}
+  @media (max-width:420px){.voice-card .vname{font-size:13px}}
+
   /* Christmas bauble: the drawn ball, coloured by its letter */
   .bauble{position:relative;border-radius:50%;color:#fff;font-family:var(--display);display:flex;flex-direction:column;align-items:center;justify-content:center;
     background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.75),rgba(255,255,255,0) 34%),var(--c,var(--soft));box-shadow:inset -8px -10px 18px rgba(0,0,0,.28)}
@@ -118,6 +130,12 @@
   .groove{animation:groove .6s ease-in-out infinite alternate} @keyframes groove{from{transform:rotate(-3deg) scale(.97)}to{transform:rotate(3deg) scale(1.04)}}
   @media (prefers-reduced-motion:reduce){.slam,.groove{animation:none}}
   @media (prefers-reduced-motion:reduce){.flakes,.pop{animation:none}}
+  /* Themes: christmas (default), newyear (gold on black, fireworks), normal (clean) */
+  body[data-theme=newyear]{--night:#0b0b14;--dusk:#2a2140;--red:#b8860b;--gold:#ffd700}
+  body[data-theme=newyear] .sky svg{display:none}
+  body[data-theme=normal]{--night:#1d3557;--dusk:#457b9d;--red:#c8142f}
+  body[data-theme=normal] .sky svg,body[data-theme=normal] .flakes{display:none}
+  .suspense{font:400 clamp(20px,5vw,32px)/1.1 var(--display);color:var(--gold);text-shadow:0 2px 0 rgba(0,0,0,.35);animation:groove .5s ease-in-out infinite alternate}
 </style>
 </head>
 <body>
@@ -141,8 +159,10 @@
         <option value="diagonal" data-i18n="patDiag"></option><option value="four-corners" data-i18n="patCorners"></option><option value="full-card" data-i18n="patFull"></option></select></label>
       <label><span data-i18n="autoDraw">Automatic drawing</span><select id="cfg-auto">
         <option value="0" data-i18n="autoManual"></option><option value="3" data-secs="3"></option><option value="4" data-secs="4"></option><option value="5" selected data-secs="5"></option><option value="6" data-secs="6"></option><option value="8" data-secs="8"></option><option value="10" data-secs="10"></option><option value="15" data-secs="15"></option><option value="20" data-secs="20"></option><option value="30" data-secs="30"></option></select></label>
+      <label><span data-i18n="themePick">Theme</span><select id="cfg-theme">
+        <option value="christmas" data-i18n="themeChristmas"></option><option value="newyear" data-i18n="themeNewyear"></option><option value="normal" data-i18n="themeNormal"></option></select></label>
       <label class="check"><input type="checkbox" id="cfg-voice" checked> <span data-i18n="voiceLabel"></span></label>
-      <label class="voice hidden"><span data-i18n="voicePick">Voice</span><select></select></label>
+      <div class="voice hidden"><span data-i18n="voicePick">Announcer</span><div class="voice-grid"></div></div>
       <label class="check"><input type="checkbox" id="cfg-recent"> <span data-i18n="showRecent"></span></label>
       <button class="main" id="btn-create" data-i18n="create">Create room</button>
     </div>
@@ -177,7 +197,7 @@
     </div>
     <div class="hidden" id="host-game">
       <div class="bauble" id="ball"><span class="letter" id="ball-letter"></span><span class="num" id="ball-num">?</span></div>
-      <div class="calls" id="host-calls" aria-live="polite"></div>
+      <div class="calls" id="host-calls" aria-live="polite"></div><div class="suspense hidden" id="host-suspense"></div>
       <button class="hidden" id="btn-sound" data-i18n="soundOn"></button>
       <div class="controls" id="host-controls"><button class="main" id="btn-draw" data-i18n="drawBall">Draw a ball</button><button class="quiet" id="btn-pause">Pause</button></div>
       <div class="board paper" id="board"></div>
@@ -190,7 +210,9 @@
           <option value="any-line" data-i18n="patAny"></option><option value="row" data-i18n="patRow"></option><option value="column" data-i18n="patCol"></option>
           <option value="diagonal" data-i18n="patDiag"></option><option value="four-corners" data-i18n="patCorners"></option><option value="full-card" data-i18n="patFull"></option></select></label>
       </div>
-      <label class="voice hidden"><span data-i18n="voicePick">Voice</span><select></select></label>
+      <div class="voice hidden"><span data-i18n="voicePick">Announcer</span><div class="voice-grid"></div></div>
+      <label><span data-i18n="themePick">Theme</span><select id="host-cfg-theme">
+        <option value="christmas" data-i18n="themeChristmas"></option><option value="newyear" data-i18n="themeNewyear"></option><option value="normal" data-i18n="themeNormal"></option></select></label>
       <label class="check"><input type="checkbox" id="host-cfg-recent"> <span data-i18n="showRecent"></span></label>
       <div class="row"><button class="quiet" id="btn-new-round" data-i18n="newRound">New round</button></div>
     </details>
@@ -216,12 +238,12 @@ const $ = id => document.getElementById(id);
 const STRINGS = {
   en: {
     home:'Home page', backToRoom:'Back to room', leaveConfirm:'Leave the game? You can come back from the home page.',
-    title:'Christmas Bingo', createRoom:'Create a room', winPattern:'How to win',
+    title:'Christmas Bingo', themePick:'Theme', themeChristmas:'🎄 Christmas', themeNewyear:'🎆 New Year', themeNormal:'🎱 Classic', titles:{christmas:'Christmas Bingo',newyear:'New Year Bingo',normal:'Bingo'}, suspense:'🥁 Someone is one ball away…', createRoom:'Create a room', winPattern:'How to win',
     patAny:'Any row, column or diagonal', patRow:'Row only (horizontal)', patCol:'Column only (vertical)',
     patDiag:'Diagonal only', patCorners:'Four corners', patFull:'Full card',
     autoDraw:'Automatic drawing', autoManual:'Off, I press the button',
     everySecs:n=>`Every ${n} seconds`,
-    soundOn:'🔊 Tap to turn the sound on', voicePick:'Voice', showRecent:'Show the latest balls on the players\' phones', testHost:'Open as the host screen (test room)', voiceMix:'Surprise me, a different one each ball', voiceLabel:'Call the balls out loud on this device', create:'Create room',
+    soundOn:'🔊 Tap to turn the sound on', voicePick:'Announcer', showRecent:'Show the latest balls on the players\' phones', testHost:'Open as the host screen (test room)', voiceLabel:'Call the balls out loud on this device', create:'Create room',
     joinRoom:'Join a room', roomCode:'Room code', join:'Join', room:'Room', yourName:'Your name',
     namePh:'What should we call you when you win?', getCard:'Get my card',
     scanQr:'Point your phone camera here, or type the code',
@@ -238,12 +260,12 @@ const STRINGS = {
   },
   pt: {
     home:'Página inicial', backToRoom:'Voltar para a sala', leaveConfirm:'Sair do jogo? Dá para voltar pela página inicial.',
-    title:'Bingo de Natal', createRoom:'Criar uma sala', winPattern:'Como ganha',
+    title:'Bingo de Natal', themePick:'Tema', themeChristmas:'🎄 Natal', themeNewyear:'🎆 Ano Novo', themeNormal:'🎱 Clássico', titles:{christmas:'Bingo de Natal',newyear:'Bingo de Ano Novo',normal:'Bingo'}, suspense:'🥁 Alguém tá a uma pedra de ganhar…', createRoom:'Criar uma sala', winPattern:'Como ganha',
     patAny:'Qualquer linha, coluna ou diagonal', patRow:'Só linha (horizontal)', patCol:'Só coluna (vertical)',
     patDiag:'Só diagonal', patCorners:'Quatro cantos', patFull:'Cartela cheia',
     autoDraw:'Sorteio automático', autoManual:'Desligado, eu sorteio no botão',
     everySecs:n=>`A cada ${n} segundos`,
-    soundOn:'🔊 Toque para ligar o som', voicePick:'Voz', showRecent:'Mostrar as últimas pedras no celular dos jogadores', testHost:'Abrir como host (sala de teste)', voiceMix:'Surpresa, uma diferente a cada pedra', voiceLabel:'Cantar as pedras em voz alta neste aparelho', create:'Criar sala',
+    soundOn:'🔊 Toque para ligar o som', voicePick:'Locutor', showRecent:'Mostrar as últimas pedras no celular dos jogadores', testHost:'Abrir como host (sala de teste)', voiceLabel:'Cantar as pedras em voz alta neste aparelho', create:'Criar sala',
     joinRoom:'Entrar numa sala', roomCode:'Código da sala', join:'Entrar', room:'Sala', yourName:'Seu nome',
     namePh:'Como vão te chamar quando você ganhar?', getCard:'Pegar minha cartela',
     scanQr:'Aponta a câmera do celular aqui, ou digita o código',
@@ -409,15 +431,29 @@ $('btn-party-new').onclick = () => hostApi('new-round');
 
 // Voice choice: per device and per language. Changing it plays a sample.
 let voices = {};
-const voiceId = () => localStorage.getItem('bingo-voice-'+lang) || '';
+
+const VOICE_DESC = {
+  pt: { Beatriz:'animada e festiva', Camila:'calorosa e acolhedora', Rafael:'showman de TV', Thiago:'calmo e direto' },
+  en: { Grace:'classic radio voice', Eleanor:'gentle and warm', Vincent:'old-school announcer', Otis:'jolly and fun' },
+};
+const voiceId = () => {
+  const list = voices[lang] || [], saved = localStorage.getItem('bingo-voice-'+lang);
+  return list.some(v => v.id === saved) ? saved : (list[0] ? list[0].id : '');
+};
 function renderVoices(){
   const list = voices[lang] || [];
   document.querySelectorAll('.voice').forEach(el => {
     el.classList.toggle('hidden', !list.length);
-    const sel = el.querySelector('select');
-    sel.replaceChildren(new Option(t('voiceMix'), ''), ...list.map(v => new Option(v.label, v.id)));
-    sel.value = list.some(v => v.id === voiceId()) ? voiceId() : '';
-    sel.onchange = () => { localStorage.setItem('bingo-voice-'+lang, sel.value); renderVoices(); speakBall(22, true); };
+    el.querySelector('.voice-grid').replaceChildren(...list.map(v => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'voice-card';
+      b.setAttribute('aria-pressed', v.id === voiceId());
+      b.innerHTML = `<img src="/public/voices/${v.id.toLowerCase()}.webp" alt="" onerror="this.remove()"><span class="vname"></span><span class="vdesc"></span>`;
+      b.querySelector('.vname').textContent = v.label;
+      b.querySelector('.vdesc').textContent = (VOICE_DESC[lang] || {})[v.id] || '';
+      b.onclick = () => { localStorage.setItem('bingo-voice-'+lang, v.id); renderVoices(); speakBall(22, true); };
+      return b;
+    }));
   });
 }
 async function loadVoices(){
@@ -438,6 +474,11 @@ function buildBoard(){
 function render(){
   if (!state) return;
   voiceOn = state.config.voice;
+  document.body.dataset.theme = state.config.theme || 'christmas';
+  document.title = t('titles')[state.config.theme] || t('title');
+  const susp = $('host-suspense');
+  if (susp) { susp.textContent = t('suspense'); susp.classList.toggle('hidden', !(role === 'host' && state.suspense)); }
+  if (role === 'host' && state.suspense && !window._drumming) { window._drumming = true; const a = new Audio('/public/drumroll.mp3'); a.play().catch(()=>{}); setTimeout(()=>window._drumming=false, 3400); }
   const last = state.lastBall, called = new Set(state.called);
   // null = first state after loading the page: do not replay an old victory
   if (winsSeen !== null && state.winners.length > winsSeen) celebrate(state.winners[state.winners.length-1]);
@@ -454,7 +495,7 @@ function render(){
     playersHtml($('host-players')); playersHtml($('host-players-game'));
     $('btn-start').disabled = state.players.length === 0;
     $('host-pattern').textContent = patternLabel(state.config.pattern);
-    $('host-cfg-pattern').value = state.config.pattern; $('host-cfg-recent').checked = state.config.showRecent;
+    $('host-cfg-pattern').value = state.config.pattern; $('host-cfg-recent').checked = state.config.showRecent; $('host-cfg-theme').value = state.config.theme || 'christmas';
     // do not reset a select in use unless the server value really changed
     const auto = $('host-cfg-auto'), secs = String(state.config.autoSeconds);
     if (document.activeElement !== auto || auto.dataset.server !== secs) auto.value = secs;
@@ -532,6 +573,7 @@ function prefill(){
   if (has('cfg-auto', s.auto)) $('cfg-auto').value = s.auto;
   if (typeof s.voice === 'boolean') $('cfg-voice').checked = s.voice;
   if (typeof s.recent === 'boolean') $('cfg-recent').checked = s.recent;
+  if (has('cfg-theme', s.theme)) $('cfg-theme').value = s.theme;
 }
 // The last room this device hosted or played in, offered on the home page while it still exists.
 function remember(host){ if (roomCode !== 'XYZW') localStorage.setItem('bingo-last', JSON.stringify({code:roomCode, host})); }
@@ -551,8 +593,8 @@ $('btn-home').onclick = () => {
   if (!$('view-join').classList.contains('hidden') || roomCode === 'XYZW' || confirm(t('leaveConfirm'))) location.href = '/';
 };
 $('btn-create').onclick = async () => {
-  const data = await api('/api/rooms', {pattern:$('cfg-pattern').value, autoSeconds:+$('cfg-auto').value, voice:$('cfg-voice').checked, showRecent:$('cfg-recent').checked});
-  saveSetup({pattern:$('cfg-pattern').value, auto:+$('cfg-auto').value, voice:$('cfg-voice').checked, recent:$('cfg-recent').checked});
+  const data = await api('/api/rooms', {pattern:$('cfg-pattern').value, autoSeconds:+$('cfg-auto').value, voice:$('cfg-voice').checked, showRecent:$('cfg-recent').checked, theme:$('cfg-theme').value});
+  saveSetup({pattern:$('cfg-pattern').value, auto:+$('cfg-auto').value, voice:$('cfg-voice').checked, recent:$('cfg-recent').checked, theme:$('cfg-theme').value});
   role='host'; roomCode=data.code; hostToken=data.hostToken;
   localStorage.setItem('bingo-host-'+roomCode, hostToken);
   history.replaceState(null,'','/r/'+roomCode+'?host=1');
@@ -594,14 +636,20 @@ $('btn-sound').onclick = () => speakBall(state.lastBall);
 $('btn-draw').onclick = () => hostApi('draw');
 $('btn-pause').onclick = () => hostApi(state.status === 'paused' ? 'resume' : 'pause');
 $('btn-new-round').onclick = () => { if (confirm(t('newRoundConfirm'))) hostApi('new-round'); };
-$('host-cfg-pattern').onchange = $('host-cfg-auto').onchange = $('host-cfg-recent').onchange = () => {
+$('host-cfg-pattern').onchange = $('host-cfg-auto').onchange = $('host-cfg-recent').onchange = $('host-cfg-theme').onchange = () => {
   const pattern = $('host-cfg-pattern').value, auto = +$('host-cfg-auto').value, recent = $('host-cfg-recent').checked;
   if (roomCode !== 'XYZW') saveSetup({pattern, auto, recent});
-  hostApi('config', {pattern, autoSeconds:auto, showRecent:recent});
+  hostApi('config', {pattern, autoSeconds:auto, showRecent:recent, theme:$('host-cfg-theme').value});
 };
 
 // ---- boot from URL /r/CODE ----
-loadVoices(); document.querySelector('details').ontoggle = loadVoices; // new voices appear once recorded
+loadVoices();
+(function(){ const m = new Date().getMonth(), d = new Date().getDate();
+  const byDate = (m === 11 && d >= 26) || (m === 0 && d <= 2) ? 'newyear' : (m === 11 ? 'christmas' : 'normal');
+  if (!$('cfg-theme').value || !localStorage.getItem('bingo-setup')) $('cfg-theme').value = byDate;
+  document.body.dataset.theme = $('cfg-theme').value;
+  $('cfg-theme').addEventListener('change', () => { document.body.dataset.theme = $('cfg-theme').value; });
+})(); document.querySelector('details').ontoggle = loadVoices; // new voices appear once recorded
 prefill(); applyLang();
 (function boot(){
   const m = location.pathname.match(/^\/r\/([A-Za-z0-9]{4})/);
