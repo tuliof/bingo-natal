@@ -31,7 +31,7 @@ async function main() {
   assert.equal(calls[0].auth, 'Bearer secret');
   assert.equal(calls[0].voice, 'pt-voice');
   assert.equal(fs.readdirSync(dir).filter(f => f.endsWith('.mp3')).length, 1);
-  assert.deepEqual(await (await get('/api/voices')).json(), { pt: [], en: [] }); // nothing complete yet
+  assert.deepEqual((await (await get('/api/voices')).json()).pt.map(v => v.id), ['david', 'leo', 'celina', 'maria']); // pre-recorded packs always ready
 
   // nothing but the 75 balls in two languages
   for (const p of ['/api/tts/pt/0', '/api/tts/pt/76', '/api/tts/fr/1', '/api/tts/pt/1x', '/api/tts/pt', '/api/tts/pt/1/2']) assert.equal((await get(p)).status, 404, p);
@@ -49,7 +49,7 @@ async function main() {
   assert.deepEqual(tts.progress(), { ready: 687, total: 687 });
   assert.equal(new Set(calls.map(c => c.voice + c.input)).size, 687);
   for (const c of calls) if (!/bingo[ ,!]/i.test(c.input) || /(Letra|Letter) [BINGO],/.test(c.input)) assert.match(c.input, /(Letra [BINGO], número|Letter [BINGO], number) [\p{L} -]+\.$/u);
-  assert.deepEqual((await (await get('/api/voices')).json()).pt, [{ id: 'pt-voice', label: 'Vovô' }, { id: 'pt-two', label: 'pt-two' }]);
+  assert.deepEqual((await (await get('/api/voices')).json()).pt.slice(4), [{ id: 'pt-voice', label: 'Vovô' }, { id: 'pt-two', label: 'pt-two' }]);
 
   // calls vary, and always end with the ball; one voice when asked, all of them otherwise
   const hear = async (q) => { const set = new Set(); for (let i = 0; i < 60; i++) set.add(await (await get('/api/tts/pt/22' + q)).text()); return [...set]; };

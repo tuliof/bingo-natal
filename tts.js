@@ -32,7 +32,12 @@ function voiceList(lang) {
   return list;
 }
 const VOICES = { pt: voiceList('pt'), en: voiceList('en') };
-const enabled = !!cfg.baseUrl;
+const PACKS = [ // pre-recorded announcer packs in public/voices-audio/<id>/<ball>.mp3
+  { id: 'david', label: 'David' }, { id: 'leo', label: 'Léo' },
+  { id: 'celina', label: 'Celina' }, { id: 'maria', label: 'Maria' },
+];
+const packFile = (id, name) => path.join(__dirname, 'public', 'voices-audio', id, name + '.mp3');
+const enabled = !!cfg.baseUrl || PACKS.length > 0;
 
 const memory = new Map(); // key -> Buffer
 const pending = new Map(); // key -> Promise<Buffer>
@@ -89,6 +94,7 @@ function fetchClip(c) {
 // Audio Buffer calling ball n: a random fun call among those already generated (one voice,
 // or any voice when voiceId is not in the list), else a plain call. quick = plain only.
 function call(n, lang, voiceId, quick) {
+  if (lang === 'pt' && PACKS.some((v) => v.id === voiceId)) return fs.promises.readFile(packFile(voiceId, n));
   const { plain, fun } = CLIPS[lang][n];
   const i = VOICES[lang].findIndex((v) => v.id === voiceId);
   const pick = (list) => list[crypto.randomInt(list.length)];
@@ -100,6 +106,7 @@ function call(n, lang, voiceId, quick) {
 }
 // Victory shout; rejects when none is recorded yet (the music plays anyway).
 function win(lang, voiceId) {
+  if (lang === 'pt' && PACKS.some((v) => v.id === voiceId)) return fs.promises.readFile(packFile(voiceId, 'win'));
   const i = VOICES[lang].findIndex((v) => v.id === voiceId);
   const options = (i >= 0 ? WIN_CLIPS[lang][i] : WIN_CLIPS[lang].flat()).filter(isReady);
   return options.length ? fetchClip(options[crypto.randomInt(options.length)]) : Promise.reject(new Error('not recorded yet'));
@@ -107,7 +114,7 @@ function win(lang, voiceId) {
 // Voices whose joke is recorded for all 75 balls; the rest are still being generated.
 function voices() {
   const out = {};
-  for (const lang of LANGS) out[lang] = VOICES[lang].filter((v, i) => CLIPS[lang].slice(1).every((c) => isReady(c.fun[i][0])));
+  for (const lang of LANGS) out[lang] = [...(lang === 'pt' ? PACKS : []), ...(cfg.baseUrl ? VOICES[lang].filter((v, i) => CLIPS[lang].slice(1).every((c) => isReady(c.fun[i][0]))) : [])];
   return out;
 }
 // Generation order: plain calls first (always something to play), then one voice at a time.
