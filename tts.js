@@ -32,21 +32,38 @@ function voiceList(lang) {
   return list;
 }
 const VOICES = { pt: voiceList('pt'), en: voiceList('en') };
-const PACKS = [ // pre-recorded announcer packs in public/voices-audio/<id>/<ball>.mp3
+const PACKS = [ // pre-recorded announcer packs: public/voices-audio/<id>.mp3, cut by <id>.json
   { id: 'david', label: 'David' }, { id: 'leo', label: 'Léo' },
   { id: 'celina', label: 'Celina' }, { id: 'maria', label: 'Maria' },
 ];
+// Start of every audio frame in an mp3 (MPEG-1 layer III), so a clip is cut exactly between
+// frames. The ID3 tag and the Info frame are left out: the latter claims the whole pack's length.
+const KBPS = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], HZ = [44100, 48000, 32000];
+function mp3Frames(b) {
+  let at = b.toString('latin1', 0, 3) === 'ID3' ? 10 + (b[6] << 21 | b[7] << 14 | b[8] << 7 | b[9]) : 0, hz = 44100;
+  const starts = [];
+  while (at + 4 <= b.length && b[at] === 0xff && (b[at + 1] & 0xfe) === 0xfa) {
+    hz = HZ[b[at + 2] >> 2 & 3];
+    const size = Math.floor(144000 * KBPS[b[at + 2] >> 4] / hz) + (b[at + 2] >> 1 & 1);
+    if (!(size > 4)) break;
+    if (starts.length || !/Info|Xing/.test(b.toString('latin1', at, at + 64))) starts.push(at);
+    at += size;
+  }
+  starts.push(Math.min(at, b.length));
+  return { starts, seconds: 1152 / hz };
+}
 const packCache = {};
-function packClip(id, name) { // slice one ball out of the voice's sprite mp3 (64kbps CBR)
-  if (!packCache[id]) packCache[id] = {
-    audio: fs.readFileSync(path.join(__dirname, 'public', 'voices-audio', id + '.mp3')),
-    offsets: JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'voices-audio', id + '.json'), 'utf8')),
-  };
-  const { audio, offsets } = packCache[id];
-  const [start, dur] = offsets[name === 'win' ? 75 : name - 1];
-  let from = Math.floor(start * 8000);
-  while (from < audio.length - 1 && !(audio[from] === 0xff && (audio[from + 1] & 0xe0) === 0xe0)) from++;
-  return Promise.resolve(audio.subarray(from, Math.min(audio.length, Math.ceil((start + dur) * 8000) + 4096)));
+function loadPack(id) {
+  const file = path.join(__dirname, 'public', 'voices-audio', id);
+  const audio = fs.readFileSync(file + '.mp3');
+  return { audio, ...mp3Frames(audio), offsets: JSON.parse(fs.readFileSync(file + '.json', 'utf8')) };
+}
+// One ball (or 'win', the 76th entry) out of the voice's single mp3.
+async function packClip(id, name) {
+  const { audio, starts, seconds, offsets } = packCache[id] ||= loadPack(id);
+  const [start, length] = offsets[name === 'win' ? 75 : name - 1];
+  const frame = (t) => starts[Math.min(starts.length - 1, Math.round(t / seconds))];
+  return audio.subarray(frame(start), frame(start + length));
 }
 const enabled = !!cfg.baseUrl || PACKS.length > 0;
 

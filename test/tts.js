@@ -33,6 +33,18 @@ async function main() {
   assert.equal(fs.readdirSync(dir).filter(f => f.endsWith('.mp3')).length, 1);
   assert.deepEqual((await (await get('/api/voices')).json()).pt.map(v => v.id), ['david', 'leo', 'celina', 'maria']); // pre-recorded packs always ready
 
+  // each pack clip is cut exactly: as long as its entry says, and starting on a frame
+  for (const id of ['david', 'leo', 'celina', 'maria']) {
+    const offsets = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public', 'voices-audio', id + '.json'), 'utf8'));
+    assert.equal(offsets.length, 76);
+    for (const n of [1, 15, 16, 46, 75, 'win']) {
+      const clip = Buffer.from(await (await get(`/api/tts/pt/${n}?voice=${id}`)).arrayBuffer());
+      assert.equal(clip.readUInt16BE(0) & 0xfffe, 0xfffa, `${id} ${n} starts on a frame`);
+      assert.ok(!clip.subarray(0, 64).includes('Info'), `${id} ${n} has no header of the whole pack`);
+      assert.ok(Math.abs(clip.length / 8000 - offsets[n === 'win' ? 75 : n - 1][1]) < 0.06, `${id} ${n} length`);
+    }
+  }
+
   // nothing but the 75 balls in two languages
   for (const p of ['/api/tts/pt/0', '/api/tts/pt/76', '/api/tts/fr/1', '/api/tts/pt/1x', '/api/tts/pt', '/api/tts/pt/1/2']) assert.equal((await get(p)).status, 404, p);
   assert.equal((await get('/api/tts', { method: 'POST', body: '{"text":"anything"}' })).status, 404);
