@@ -93,6 +93,8 @@ function publicState(room) {
     players: [...room.players.values()].map(p => ({
       id: p.id, name: p.name, connected: p.connected,
       wins: p.wins, cardCode: p.cardCode,
+      // only when the host turned it on: this player's card is complete and BINGO was not pressed yet
+      ...(room.config.tellWin && room.status !== 'lobby' && !room.winners.some(w => w.playerId === p.id) && hasBingo(room, p) ? { complete: true } : {}),
     })),
     winners: room.winners,
     suspense: !!room.suspense, oneAway: room.status === 'playing' ? oneAway(room).players : 0,
@@ -149,10 +151,11 @@ function readConfig(body, base) {
     autoSeconds: body.autoSeconds === undefined ? base.autoSeconds : Math.min(120, Math.max(0, parseInt(body.autoSeconds, 10) || 0)),
     voice: body.voice === undefined ? base.voice : !!body.voice,
     showRecent: body.showRecent === undefined ? base.showRecent : !!body.showRecent, // last balls on the players' phones
+    tellWin: body.tellWin === undefined ? base.tellWin : !!body.tellWin, // tell players when their card is complete
     theme: THEMES.includes(body.theme) ? body.theme : base.theme,
   };
 }
-const DEFAULTS = { pattern: 'any-line', autoSeconds: 0, voice: true, showRecent: false, theme: 'christmas' };
+const DEFAULTS = { pattern: 'any-line', autoSeconds: 0, voice: true, showRecent: false, tellWin: false, theme: 'christmas' };
 function findRoom(code) {
   if (code === TEST_CODE && !rooms.has(code)) testRound(newRoom(code, { ...DEFAULTS }, TEST_HOST_TOKEN));
   return rooms.get(code);

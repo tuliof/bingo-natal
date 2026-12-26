@@ -93,6 +93,9 @@ async function main() {
   assert.equal(state.config.showRecent, false);
   assert.equal((await post(`/api/rooms/${code}/config`, { hostToken, showRecent: true })).data.config.showRecent, true);
 
+  // telling players that their card is complete is off unless the host turns it on
+  assert.equal(state.config.tellWin, false);
+
   // test room: with every pattern, all players win on the very next ball, round after round
   const T = '/api/rooms/XYZW', host = { hostToken: 'test' };
   const aborter = new AbortController();
@@ -148,6 +151,21 @@ async function main() {
   assert.equal((await testState()).hosted, false);
   await sleep(5300);
   assert.equal(await wins(lone), true, 'lone player gets the ball');
+
+  // complete card: only announced when turned on, only until BINGO is pressed
+  const mine = async (p) => (await testState()).players.find(x => x.id === p.playerId);
+  await post(T + '/config', { ...host, autoSeconds: 0, tellWin: true });
+  await post(T + '/new-round', host);
+  const told = (await post(T + '/join', { name: 'G' })).data;
+  assert.equal((await mine(told)).complete, undefined, 'one ball away is not complete');
+  await post(T + '/draw', host);
+  assert.equal((await mine(told)).complete, true, 'told when complete');
+  await post(T + '/config', { ...host, tellWin: false });
+  assert.equal((await mine(told)).complete, undefined, 'not told when off');
+  await post(T + '/config', { ...host, tellWin: true });
+  assert.equal(await wins(told), true);
+  assert.equal((await mine(told)).complete, undefined, 'not told after winning');
+  await post(T + '/config', { ...host, tellWin: false });
 
   // pausing during the suspense cancels it, and none comes while paused
   await post(T + '/new-round', host);

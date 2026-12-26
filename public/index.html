@@ -127,8 +127,10 @@
   #party-name{font:400 clamp(28px,8vw,72px)/1.1 var(--display);overflow-wrap:anywhere;min-height:1.1em}
   #party-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;min-height:52px}
   .slam{animation:slam .55s cubic-bezier(.2,1.6,.4,1)} @keyframes slam{from{transform:scale(3.2) rotate(-12deg);opacity:0}}
+  #btn-bingo.ready{background:var(--gold);color:var(--ink);box-shadow:0 4px 0 #a97c12;animation:ready .5s ease-in-out infinite alternate} @keyframes ready{to{transform:scale(1.04)}}
+  #player-msg.ready{color:var(--gold);font-weight:800}
   .groove{animation:groove .6s ease-in-out infinite alternate} @keyframes groove{from{transform:rotate(-3deg) scale(.97)}to{transform:rotate(3deg) scale(1.04)}}
-  @media (prefers-reduced-motion:reduce){.slam,.groove{animation:none}}
+  @media (prefers-reduced-motion:reduce){.slam,.groove,#btn-bingo.ready{animation:none}}
   @media (prefers-reduced-motion:reduce){.flakes,.pop{animation:none}}
   /* Themes: christmas (default), newyear (gold on black, fireworks), normal (clean) */
   body[data-theme=newyear]{--night:#0b0b14;--dusk:#2a2140;--red:#b8860b;--gold:#ffd700}
@@ -164,6 +166,7 @@
       <label class="check"><input type="checkbox" id="cfg-voice" checked> <span data-i18n="voiceLabel"></span></label>
       <div class="voice hidden"><span data-i18n="voicePick">Announcer</span><div class="voice-grid"></div></div>
       <label class="check"><input type="checkbox" id="cfg-recent"> <span data-i18n="showRecent"></span></label>
+      <label class="check"><input type="checkbox" id="cfg-tell"> <span data-i18n="tellWin"></span></label>
       <button class="main" id="btn-create" data-i18n="create">Create room</button>
     </div>
     <div class="paper">
@@ -214,6 +217,7 @@
       <label><span data-i18n="themePick">Theme</span><select id="host-cfg-theme">
         <option value="christmas" data-i18n="themeChristmas"></option><option value="newyear" data-i18n="themeNewyear"></option><option value="normal" data-i18n="themeNormal"></option></select></label>
       <label class="check"><input type="checkbox" id="host-cfg-recent"> <span data-i18n="showRecent"></span></label>
+      <label class="check"><input type="checkbox" id="host-cfg-tell"> <span data-i18n="tellWin"></span></label>
       <div class="row"><button class="quiet" id="btn-new-round" data-i18n="newRound">New round</button></div>
     </details>
   </section>
@@ -243,7 +247,7 @@ const STRINGS = {
     patDiag:'Diagonal only', patCorners:'Four corners', patFull:'Full card',
     autoDraw:'Automatic drawing', autoManual:'Off, I press the button',
     everySecs:n=>`Every ${n} seconds`,
-    soundOn:'🔊 Tap to turn the sound on', voicePick:'Announcer', showRecent:'Show the latest balls on the players\' phones', testHost:'Open as the host screen (test room)', voiceLabel:'Call the balls out loud on this device', create:'Create room',
+    soundOn:'🔊 Tap to turn the sound on', voicePick:'Announcer', showRecent:'Show the latest balls on the players\' phones', tellWin:'Tell players when their card is complete', youHaveIt:'You have it! Press BINGO!', testHost:'Open as the host screen (test room)', voiceLabel:'Call the balls out loud on this device', create:'Create room',
     joinRoom:'Join a room', roomCode:'Room code', join:'Join', room:'Room', yourName:'Your name',
     namePh:'What should we call you when you win?', getCard:'Get my card',
     scanQr:'Point your phone camera here, or type the code',
@@ -265,7 +269,7 @@ const STRINGS = {
     patDiag:'Só diagonal', patCorners:'Quatro cantos', patFull:'Cartela cheia',
     autoDraw:'Sorteio automático', autoManual:'Desligado, eu sorteio no botão',
     everySecs:n=>`A cada ${n} segundos`,
-    soundOn:'🔊 Toque para ligar o som', voicePick:'Locutor', showRecent:'Mostrar as últimas pedras no celular dos jogadores', testHost:'Abrir como host (sala de teste)', voiceLabel:'Cantar as pedras em voz alta neste aparelho', create:'Criar sala',
+    soundOn:'🔊 Toque para ligar o som', voicePick:'Locutor', showRecent:'Mostrar as últimas pedras no celular dos jogadores', tellWin:'Avisar o jogador quando ele fechar a cartela', youHaveIt:'Você fechou! Aperte BINGO!', testHost:'Abrir como host (sala de teste)', voiceLabel:'Cantar as pedras em voz alta neste aparelho', create:'Criar sala',
     joinRoom:'Entrar numa sala', roomCode:'Código da sala', join:'Entrar', room:'Sala', yourName:'Seu nome',
     namePh:'Como vão te chamar quando você ganhar?', getCard:'Pegar minha cartela',
     scanQr:'Aponta a câmera do celular aqui, ou digita o código',
@@ -494,7 +498,7 @@ function render(){
     playersHtml($('host-players')); playersHtml($('host-players-game'));
     $('btn-start').disabled = state.players.length === 0;
     $('host-pattern').textContent = patternLabel(state.config.pattern);
-    $('host-cfg-pattern').value = state.config.pattern; $('host-cfg-recent').checked = state.config.showRecent; $('host-cfg-theme').value = state.config.theme || 'christmas';
+    $('host-cfg-pattern').value = state.config.pattern; $('host-cfg-recent').checked = state.config.showRecent; $('host-cfg-tell').checked = state.config.tellWin; $('host-cfg-theme').value = state.config.theme || 'christmas';
     // do not reset a select in use unless the server value really changed
     const auto = $('host-cfg-auto'), secs = String(state.config.autoSeconds);
     if (document.activeElement !== auto || auto.dataset.server !== secs) auto.value = secs;
@@ -524,14 +528,15 @@ function render(){
     $('view-player').classList.toggle('recent', recent); $('player-now').classList.toggle('hidden', !recent);
     $('player-now').innerHTML = !recent ? '' : won ? winnerHtml()
       : last ? `<span class="bauble ${letter(last)}">${letter(last)} ${last}</span>` + state.called.slice(-5,-1).reverse().map(miniHtml).join('') : '';
-    if (!msgTimer) $('player-msg').textContent = lobby ? t('waitingStart')
+    const me = state.players.find(p=>p.id===localStorage.getItem('bingo-player-id-'+roomCode)), complete = !!(me && me.complete);
+    $('btn-bingo').classList.toggle('ready', complete); $('player-msg').classList.toggle('ready', complete);
+    if (!msgTimer) $('player-msg').textContent = complete ? t('youHaveIt') : lobby ? t('waitingStart')
       : won && !recent ? `${t('bingoOf')} ${state.winners.map(w=>w.name).join(', ')} 🎉` : `${t('winsWith')}: ${patternLabel(state.config.pattern)}`;
     // alone in the test room, this device also plays the host's sounds
     if (state.test && !state.hosted){
       if (lastShown === null) lastShown = last;
       else if (last !== lastShown && !state.winners.length){ lastShown = last; if (state.called.length > 1) speakBall(last); }
     }
-    const me = state.players.find(p=>p.id===localStorage.getItem('bingo-player-id-'+roomCode));
     // new round: card changed on the server, fetch it again
     if (me && me.cardCode !== cardCode) rejoin();
     document.querySelectorAll('.cell[data-n]').forEach(c => c.classList.toggle('marked', marked.has(+c.dataset.n)));
@@ -572,6 +577,7 @@ function prefill(){
   if (has('cfg-auto', s.auto)) $('cfg-auto').value = s.auto;
   if (typeof s.voice === 'boolean') $('cfg-voice').checked = s.voice;
   if (typeof s.recent === 'boolean') $('cfg-recent').checked = s.recent;
+  if (typeof s.tell === 'boolean') $('cfg-tell').checked = s.tell;
   if (has('cfg-theme', s.theme)) $('cfg-theme').value = s.theme;
 }
 // The last room this device hosted or played in, offered on the home page while it still exists.
@@ -592,8 +598,8 @@ $('btn-home').onclick = () => {
   if (!$('view-join').classList.contains('hidden') || roomCode === 'XYZW' || confirm(t('leaveConfirm'))) location.href = '/';
 };
 $('btn-create').onclick = async () => {
-  const data = await api('/api/rooms', {pattern:$('cfg-pattern').value, autoSeconds:+$('cfg-auto').value, voice:$('cfg-voice').checked, showRecent:$('cfg-recent').checked, theme:$('cfg-theme').value});
-  saveSetup({pattern:$('cfg-pattern').value, auto:+$('cfg-auto').value, voice:$('cfg-voice').checked, recent:$('cfg-recent').checked, theme:$('cfg-theme').value});
+  const data = await api('/api/rooms', {pattern:$('cfg-pattern').value, autoSeconds:+$('cfg-auto').value, voice:$('cfg-voice').checked, showRecent:$('cfg-recent').checked, tellWin:$('cfg-tell').checked, theme:$('cfg-theme').value});
+  saveSetup({pattern:$('cfg-pattern').value, auto:+$('cfg-auto').value, voice:$('cfg-voice').checked, recent:$('cfg-recent').checked, tell:$('cfg-tell').checked, theme:$('cfg-theme').value});
   role='host'; roomCode=data.code; hostToken=data.hostToken;
   localStorage.setItem('bingo-host-'+roomCode, hostToken);
   history.replaceState(null,'','/r/'+roomCode+'?host=1');
@@ -635,10 +641,10 @@ $('btn-sound').onclick = () => speakBall(state.lastBall);
 $('btn-draw').onclick = () => hostApi('draw');
 $('btn-pause').onclick = () => hostApi(state.status === 'paused' ? 'resume' : 'pause');
 $('btn-new-round').onclick = () => { if (confirm(t('newRoundConfirm'))) hostApi('new-round'); };
-$('host-cfg-pattern').onchange = $('host-cfg-auto').onchange = $('host-cfg-recent').onchange = $('host-cfg-theme').onchange = () => {
-  const pattern = $('host-cfg-pattern').value, auto = +$('host-cfg-auto').value, recent = $('host-cfg-recent').checked;
-  if (roomCode !== 'XYZW') saveSetup({pattern, auto, recent});
-  hostApi('config', {pattern, autoSeconds:auto, showRecent:recent, theme:$('host-cfg-theme').value});
+$('host-cfg-pattern').onchange = $('host-cfg-auto').onchange = $('host-cfg-recent').onchange = $('host-cfg-tell').onchange = $('host-cfg-theme').onchange = () => {
+  const pattern = $('host-cfg-pattern').value, auto = +$('host-cfg-auto').value, recent = $('host-cfg-recent').checked, tell = $('host-cfg-tell').checked;
+  if (roomCode !== 'XYZW') saveSetup({pattern, auto, recent, tell});
+  hostApi('config', {pattern, autoSeconds:auto, showRecent:recent, tellWin:tell, theme:$('host-cfg-theme').value});
 };
 
 // ---- boot from URL /r/CODE ----
