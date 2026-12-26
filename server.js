@@ -104,7 +104,7 @@ function broadcast(room) {
   const data = `data: ${JSON.stringify(publicState(room))}\n\n`;
   for (const res of room.listeners) { try { res.write(data); } catch {} }
 }
-const SUSPENSE_MS = 3200; // drumroll window before a ball that could end the round
+const SUSPENSE_MS = 3200; // suspense shown before a ball that could end the round
 // Cancels the next draw and the suspense that announces it.
 function stopDraw(room) {
   clearTimeout(room.timer); clearTimeout(room.suspenseTimer);
@@ -116,7 +116,7 @@ function scheduleAuto(room, ms = room.config.autoSeconds * 1000) {
   if (wasTense) broadcast(room);
   if (room.status !== 'playing' || room.config.autoSeconds <= 0) return;
   // Someone is one ball away: stretch this draw and flag suspense for the last
-  // seconds so the host screen can drumroll. The draw itself stays random.
+  // seconds so the host screen can announce it. The draw itself stays random.
   const tense = room.config.autoSeconds >= 3 && oneAway(room).players > 0 && room.called.length > 0;
   const delay = tense ? ms + SUSPENSE_MS : ms;
   if (tense) room.suspenseTimer = setTimeout(() => { room.suspense = true; broadcast(room); }, Math.max(0, delay - SUSPENSE_MS));

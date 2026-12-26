@@ -149,7 +149,7 @@ async function main() {
   await sleep(5300);
   assert.equal(await wins(lone), true, 'lone player gets the ball');
 
-  // pausing during the suspense cancels it, and no drumroll comes while paused
+  // pausing during the suspense cancels it, and none comes while paused
   await post(T + '/new-round', host);
   await post(T + '/config', { ...host, autoSeconds: 3 });
   await sleep(3400);
