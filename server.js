@@ -242,6 +242,10 @@ async function handle(req, res) {
   // GET /api/voices -> { pt: [{id, label}], en: [...] }, only voices ready to use
   if (req.method === 'GET' && url.pathname === '/api/voices') return sendJson(res, 200, tts.enabled ? tts.voices() : { pt: [], en: [] });
 
+  // GET /api/library -> every recorded clip of every voice, for the listening page (/vozes)
+  if (req.method === 'GET' && url.pathname === '/api/library') return sendJson(res, 200, tts.enabled ? tts.library() : { pt: [], en: [] });
+
+  // GET /api/tts/:lang/:ball?voice=id&clip=kind -> that exact clip from the library, or 404.
   // GET /api/tts/:lang/win?voice=id -> victory shout.
   // GET /api/tts/:lang/:ball?voice=id&quick -> audio calling that ball, a different joke each time. 501 when unconfigured, 503 when the
   // TTS server fails: the client falls back to speechSynthesis.
@@ -250,12 +254,16 @@ async function handle(req, res) {
     const ball = /^\d{1,2}$/.test(parts[3] || '') ? Number(parts[3]) : 0;
     if (parts.length !== 4 || !tts.LANGS.includes(parts[2]) || (parts[3] !== 'win' && (ball < 1 || ball > 75))) return sendJson(res, 404, { error: 'no such ball' });
     let audio;
-    try { const voice = url.searchParams.get('voice');
+    if (url.searchParams.has('clip')) {
+      try { audio = await tts.exact(ball || 'win', parts[2], url.searchParams.get('voice'), url.searchParams.get('clip')); }
+      catch { return sendJson(res, 404, { error: 'no such clip' }); }
+    } else try { const voice = url.searchParams.get('voice');
       audio = await (ball ? tts.call(ball, parts[2], voice, url.searchParams.has('quick')) : tts.win(parts[2], voice)); } catch { return sendJson(res, 503, { error: 'tts unavailable' }); }
     res.writeHead(200, { 'Content-Type': tts.contentType, 'Content-Length': audio.length, 'Cache-Control': 'no-store' });
     return res.end(audio);
   }
   if (url.pathname === '/' ) return serveStatic(res, 'index.html');
+  if (url.pathname === '/vozes' || url.pathname === '/voices') return serveStatic(res, 'voices.html'); // listen to every clip
   if (parts[0] === 'r' && parts[1]) return serveStatic(res, 'index.html'); // join link /r/CODE
   if (parts[0] === 'public') return serveStatic(res, parts.slice(1).join('/'));
 

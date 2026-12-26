@@ -145,6 +145,39 @@ function voices() {
   for (const lang of LANGS) out[lang] = [...(lang === 'pt' ? PACKS : []), ...(cfg.baseUrl ? VOICES[lang].filter((v, i) => CLIPS[lang].slice(1).every((c) => isReady(c.fun[i][0]))) : [])];
   return out;
 }
+// Every recorded clip, for the listening page: { pt: [{ id, label, clips: [{ ball, kind, text }] }] }.
+// kind: plain, joke, cheer; for the victory shouts (ball 'win'), win0, win1...
+function clipsOf(lang, voiceId) {
+  const i = VOICES[lang].findIndex((v) => v.id === voiceId), list = [];
+  if (i < 0) return list;
+  for (let n = 1; n <= 75; n++) {
+    const { plain, fun } = CLIPS[lang][n];
+    list.push({ ball: n, kind: 'joke', clip: fun[i][0] }, { ball: n, kind: 'cheer', clip: fun[i][1] }, { ball: n, kind: 'plain', clip: plain[i] });
+  }
+  WIN_CLIPS[lang][i].forEach((clip, k) => list.push({ ball: 'win', kind: 'win' + k, clip }));
+  return list.filter((c) => isReady(c.clip));
+}
+function library() {
+  const out = {};
+  for (const lang of LANGS) {
+    const packs = lang !== 'pt' ? [] : PACKS.map((v) => ({ ...v, clips: [
+      ...Array.from({ length: 75 }, (_, k) => ({ ball: k + 1, kind: 'plain', text: calls.plain(k + 1, lang) })),
+      { ball: 'win', kind: 'win0', text: 'Bingo! Temos um vencedor! Parabéns!' }] }));
+    out[lang] = [...packs, ...VOICES[lang].map((v) => ({ ...v, clips: clipsOf(lang, v.id).map(({ ball, kind, clip }) => ({ ball, kind, text: clip.text })) }))]
+      .filter((v) => v.clips.length);
+  }
+  return out;
+}
+// One exact clip from the library; rejects when it does not exist (never generates audio).
+async function exact(name, lang, voiceId, kind) {
+  if (lang === 'pt' && PACKS.some((v) => v.id === voiceId)) {
+    if (kind === (name === 'win' ? 'win0' : 'plain')) return packClip(voiceId, name);
+  } else {
+    const found = clipsOf(lang, voiceId).find((c) => c.ball === name && c.kind === kind);
+    if (found) return fetchClip(found.clip);
+  }
+  throw new Error('no such clip');
+}
 // Generation order: plain calls first (always something to play), then one voice at a time.
 function plan() {
   const list = [];
@@ -168,4 +201,4 @@ async function warm() {
   if (failed) setTimeout(warm, 5 * 60 * 1000).unref();
   else console.log(`tts ready: ${progress().ready} clips`);
 }
-module.exports = { enabled, call, win, warm, voices, progress, LANGS, contentType: MIME[cfg.format] || 'application/octet-stream' };
+module.exports = { enabled, call, win, warm, voices, library, exact, progress, LANGS, contentType: MIME[cfg.format] || 'application/octet-stream' };
