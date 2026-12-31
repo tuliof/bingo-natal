@@ -366,10 +366,27 @@ async function speakBall(ball, preview){
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   // A joke on every ball gets old fast: roughly one call in four gets the fun line,
   // the rest are plain letter and number. Voice previews always play the fun line.
-  const auto = preview ? 0 : state.config.autoSeconds, quick = !preview && Math.random() >= 0.25, started = performance.now();
+  const auto = preview ? 0 : state.config.autoSeconds, started = performance.now();
+  const joke = preview || Math.random() < 0.25;
   // Server voice first; any failure or delay falls back to the browser voice.
   try {
-    const r = await fetch(`/api/tts/${lang}/${ball}?voice=${encodeURIComponent(voiceId())}${quick ? '&quick=1' : ''}`, {signal: AbortSignal.timeout(3000)});
+    const v = encodeURIComponent(voiceId());
+    if (joke && lang === 'pt'){
+      // Classic nickname for this ball if it has one, else a generic New Year quip,
+      // then the plain call. Preview keeps the old joke+call pack clip.
+      if (!preview){
+        let r = await fetch(`/api/tts/pt/${ball}?voice=${v}&classic=1`, {signal: AbortSignal.timeout(3000)});
+        if (!r.ok) r = await fetch(`/api/tts/pt/quip?voice=${v}`, {signal: AbortSignal.timeout(3000)});
+        if (r.ok){
+          const blob = await r.blob();
+          if (seq !== speakSeq) return;
+          await playClip(blob);
+          await new Promise(res => { player.onended = res; setTimeout(res, (player.duration || 3) * 1000 + 500); });
+          if (seq !== speakSeq) return;
+        }
+      }
+    }
+    const r = await fetch(`/api/tts/${lang}/${ball}?voice=${v}${preview ? '' : '&quick=1'}`, {signal: AbortSignal.timeout(3000)});
     if (r.ok){
       const blob = await r.blob();
       if (seq !== speakSeq) return;
