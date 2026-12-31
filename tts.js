@@ -32,7 +32,8 @@ function voiceList(lang) {
   return list;
 }
 const VOICES = { pt: voiceList('pt'), en: voiceList('en') };
-const PACKS = [ // pre-recorded announcer packs: public/voices-audio/<id>.mp3, cut by <id>.json
+const PACKS = [ // pre-recorded announcer packs: public/voices-audio/<id>.mp3 (joke+call) and
+  // <id>-plain.mp3 (call only), each cut by its .json offsets
   { id: 'david', label: 'David' }, { id: 'leo', label: 'Léo' },
   { id: 'celina', label: 'Celina' }, { id: 'maria', label: 'Maria' },
 ];
@@ -59,8 +60,9 @@ function loadPack(id) {
   return { audio, ...mp3Frames(audio), offsets: JSON.parse(fs.readFileSync(file + '.json', 'utf8')) };
 }
 // One ball (or 'win', the 76th entry) out of the voice's single mp3.
-async function packClip(id, name) {
-  const { audio, starts, seconds, offsets } = packCache[id] ||= loadPack(id);
+async function packClip(id, name, plain) {
+  const key = plain ? id + '-plain' : id;
+  const { audio, starts, seconds, offsets } = packCache[key] ||= loadPack(key);
   const [start, length] = offsets[name === 'win' ? 75 : name - 1];
   const frame = (t) => starts[Math.min(starts.length - 1, Math.round(t / seconds))];
   return audio.subarray(frame(start), frame(start + length));
@@ -122,7 +124,7 @@ function fetchClip(c) {
 // Audio Buffer calling ball n: a random fun call among those already generated (one voice,
 // or any voice when voiceId is not in the list), else a plain call. quick = plain only.
 function call(n, lang, voiceId, quick) {
-  if (lang === 'pt' && PACKS.some((v) => v.id === voiceId)) return packClip(voiceId, n);
+  if (lang === 'pt' && PACKS.some((v) => v.id === voiceId)) return packClip(voiceId, n, quick);
   const { plain, fun } = CLIPS[lang][n];
   const i = VOICES[lang].findIndex((v) => v.id === voiceId);
   const pick = (list) => list[crypto.randomInt(list.length)];
