@@ -364,8 +364,9 @@ async function speakBall(ball, preview){
   const seq = ++speakSeq; // a newer ball cancels this one
   shouter.pause();
   if ('speechSynthesis' in window) speechSynthesis.cancel();
-  // Drawing every 3 or 4 seconds: two in three balls get just letter and number, to keep the pace.
-  const auto = preview ? 0 : state.config.autoSeconds, quick = auto > 0 && auto < 5 && Math.random() < 2/3, started = performance.now();
+  // A joke on every ball gets old fast: roughly one call in four gets the fun line,
+  // the rest are plain letter and number. Voice previews always play the fun line.
+  const auto = preview ? 0 : state.config.autoSeconds, quick = !preview && Math.random() >= 0.25, started = performance.now();
   // Server voice first; any failure or delay falls back to the browser voice.
   try {
     const r = await fetch(`/api/tts/${lang}/${ball}?voice=${encodeURIComponent(voiceId())}${quick ? '&quick=1' : ''}`, {signal: AbortSignal.timeout(3000)});
