@@ -61,19 +61,39 @@ async function main() {
   assert.deepEqual(tts.progress(), { ready: 687, total: 687 });
   assert.equal(new Set(calls.map(c => c.voice + c.input)).size, 687);
   for (const c of calls) if (!/bingo[ ,!]/i.test(c.input) || /(Letra|Letter) [BINGO],/.test(c.input)) assert.match(c.input, /(Letra [BINGO], número|Letter [BINGO], number) [\p{L} -]+\.$/u);
-  assert.deepEqual((await (await get('/api/voices')).json()).pt.slice(4), [{ id: 'pt-voice', label: 'Vovô' }, { id: 'pt-two', label: 'pt-two' }]);
+  // local TTS voices are not offered any more, only the pre-recorded packs
+  assert.deepEqual((await (await get('/api/voices')).json()).pt.map(v => v.id), ['david', 'leo', 'celina', 'maria']);
+  assert.deepEqual((await (await get('/api/voices')).json()).en, []);
 
   // the listening page: every clip is listed once and can be played exactly
   assert.equal((await get('/vozes')).status, 200);
   const lib = await (await get('/api/library')).json();
-  assert.deepEqual(lib.pt.map((v) => [v.id, v.clips.length]), [['david', 76], ['leo', 76], ['celina', 76], ['maria', 76], ['pt-voice', 229], ['pt-two', 229]]);
-  assert.equal(lib.en.reduce((sum, v) => sum + v.clips.length, 0), 229);
+  assert.deepEqual(lib.pt.map((v) => [v.id, v.clips.length]), [['david', 76], ['leo', 76], ['celina', 76], ['maria', 76]]);
+  assert.deepEqual(lib.en, []);
   const before = calls.length;
-  for (const v of [lib.pt[0], lib.pt[4]]) for (const c of v.clips) {
+  for (const v of [lib.pt[0]]) for (const c of v.clips) {
     const r = await get(`/api/tts/pt/${c.ball}?voice=${v.id}&clip=${c.kind}`);
     assert.equal(r.status, 200, `${v.id} ${c.ball} ${c.kind}`);
   }
   for (const q of ['1?voice=david&clip=joke', '1?voice=nobody&clip=plain', '1?voice=pt-voice&clip=x', 'win?voice=pt-voice&clip=plain', '1?clip=plain']) assert.equal((await get('/api/tts/pt/' + q)).status, 404, q);
+
+  // plain pack calls, New Year quips and classic nicknames are cut from their sprites
+  for (const id of ['david', 'leo', 'celina', 'maria']) {
+    for (const [kind, count] of [['plain', 75], ['quips', 25], ['classics', 23], ['specials', 2]]) {
+      const offsets = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public', 'voices-audio', `${id}-${kind}.json`), 'utf8'));
+      assert.equal(offsets.length, count, `${id}-${kind} offsets`);
+    }
+    const plain = Buffer.from(await (await get(`/api/tts/pt/22?voice=${id}&quick=1`)).arrayBuffer());
+    assert.equal(plain.readUInt16BE(0) & 0xfffe, 0xfffa, `${id} plain starts on a frame`);
+    const quip = Buffer.from(await (await get(`/api/tts/pt/quip?voice=${id}`)).arrayBuffer());
+    assert.equal(quip.readUInt16BE(0) & 0xfffe, 0xfffa, `${id} quip starts on a frame`);
+    for (const ball of [13, 22, 33]) {
+      const classic = Buffer.from(await (await get(`/api/tts/pt/${ball}?voice=${id}&classic=1`)).arrayBuffer());
+      assert.equal(classic.readUInt16BE(0) & 0xfffe, 0xfffa, `${id} classic ${ball} starts on a frame`);
+    }
+    assert.equal((await get(`/api/tts/pt/5?voice=${id}&classic=1`)).status, 503, `${id} ball 5 has no classic`);
+  }
+  assert.equal((await get('/api/tts/pt/quip?voice=nobody')).status, 503);
   assert.equal(calls.length, before, 'listening never generates audio');
 
   // calls vary, and always end with the ball; one voice when asked, all of them otherwise
