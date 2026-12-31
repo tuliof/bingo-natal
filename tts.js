@@ -142,7 +142,8 @@ function win(lang, voiceId) {
 // Voices whose joke is recorded for all 75 balls; the rest are still being generated.
 function voices() {
   const out = {};
-  for (const lang of LANGS) out[lang] = [...(lang === 'pt' ? PACKS : []), ...(cfg.baseUrl ? VOICES[lang].filter((v, i) => CLIPS[lang].slice(1).every((c) => isReady(c.fun[i][0]))) : [])];
+  // Only the pre-recorded ElevenLabs packs are offered; local TTS voices were removed.
+  for (const lang of LANGS) out[lang] = lang === 'pt' ? [...PACKS] : [];
   return out;
 }
 // Every recorded clip, for the listening page: { pt: [{ id, label, clips: [{ ball, kind, text }] }] }.
@@ -163,8 +164,7 @@ function library() {
     const packs = lang !== 'pt' ? [] : PACKS.map((v) => ({ ...v, clips: [
       ...Array.from({ length: 75 }, (_, k) => ({ ball: k + 1, kind: 'plain', text: calls.plain(k + 1, lang) })),
       { ball: 'win', kind: 'win0', text: 'Bingo! Temos um vencedor! Parabéns!' }] }));
-    out[lang] = [...packs, ...VOICES[lang].map((v) => ({ ...v, clips: clipsOf(lang, v.id).map(({ ball, kind, clip }) => ({ ball, kind, text: clip.text })) }))]
-      .filter((v) => v.clips.length);
+    out[lang] = packs.filter((v) => v.clips.length);
   }
   return out;
 }
