@@ -383,6 +383,9 @@ async function speakBall(ball, preview){
           const blob = await r.blob();
           if (seq !== speakSeq) return;
           await playClip(blob);
+          // Joke plus the call that follows (up to 3 s): hold the next ball, or a fast draw would skip this number.
+          const ms = (player.duration || 3)*1000 + 3500;
+          if (auto && !player.paused && ms + performance.now() - started > auto*1000) hostApi('hold', {ball, ms}).catch(() => {});
           await new Promise(res => { player.onended = res; setTimeout(res, (player.duration || 3) * 1000 + 500); });
           if (seq !== speakSeq) return;
         }
