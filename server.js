@@ -255,13 +255,15 @@ async function handle(req, res) {
   if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'tts') {
     if (!tts.enabled) return sendJson(res, 501, { error: 'tts not configured' });
     const ball = /^\d{1,2}$/.test(parts[3] || '') ? Number(parts[3]) : 0;
-    if (parts.length !== 4 || !tts.LANGS.includes(parts[2]) || (parts[3] !== 'win' && (ball < 1 || ball > 75))) return sendJson(res, 404, { error: 'no such ball' });
+    if (parts.length !== 4 || !tts.LANGS.includes(parts[2]) || (!['win','quip'].includes(parts[3]) && (ball < 1 || ball > 75))) return sendJson(res, 404, { error: 'no such ball' });
     let audio;
     if (url.searchParams.has('clip')) {
       try { audio = await tts.exact(ball || 'win', parts[2], url.searchParams.get('voice'), url.searchParams.get('clip')); }
       catch { return sendJson(res, 404, { error: 'no such clip' }); }
     } else try { const voice = url.searchParams.get('voice');
-      audio = await (ball ? tts.call(ball, parts[2], voice, url.searchParams.has('quick')) : tts.win(parts[2], voice)); } catch { return sendJson(res, 503, { error: 'tts unavailable' }); }
+      audio = await (parts[3] === 'quip' ? tts.quip(voice)
+        : url.searchParams.has('classic') ? tts.classic(ball, voice)
+        : ball ? tts.call(ball, parts[2], voice, url.searchParams.has('quick')) : tts.win(parts[2], voice)); } catch { return sendJson(res, 503, { error: 'tts unavailable' }); }
     res.writeHead(200, { 'Content-Type': tts.contentType, 'Content-Length': audio.length, 'Cache-Control': 'no-store' });
     return res.end(audio);
   }
