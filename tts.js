@@ -67,6 +67,29 @@ async function packClip(id, name, plain) {
   const frame = (t) => starts[Math.min(starts.length - 1, Math.round(t / seconds))];
   return audio.subarray(frame(start), frame(start + length));
 }
+// New Year quips (generic), classic nicknames and the 13/22 specials, same sprite layout.
+const CLASSIC_BALLS = [1,2,3,4,6,7,8,9,10,12,13,15,18,22,24,25,31,33,40,44,45,52,55];
+const SPECIAL_BALLS = [13,22];
+async function spriteClip(id, kind, index) {
+  const key = `${id}-${kind}`;
+  const { audio, starts, seconds, offsets } = packCache[key] ||= loadPack(key);
+  const [start, length] = offsets[index];
+  const frame = (t) => starts[Math.min(starts.length - 1, Math.round(t / seconds))];
+  return audio.subarray(frame(start), frame(start + length));
+}
+const isPack = (id) => PACKS.some((v) => v.id === id);
+function quip(voiceId) { // random generic New Year quip
+  if (!isPack(voiceId)) return Promise.reject(new Error('no quips'));
+  return spriteClip(voiceId, 'quips', crypto.randomInt(25));
+}
+function classic(ball, voiceId) { // nickname/special for this ball, or reject
+  if (!isPack(voiceId)) return Promise.reject(new Error('no classics'));
+  const si = SPECIAL_BALLS.indexOf(ball);
+  if (si >= 0 && crypto.randomInt(2)) return spriteClip(voiceId, 'specials', si);
+  const ci = CLASSIC_BALLS.indexOf(ball);
+  if (ci >= 0) return spriteClip(voiceId, 'classics', ci);
+  return Promise.reject(new Error('no classic for ball'));
+}
 const enabled = !!cfg.baseUrl || PACKS.length > 0;
 
 const memory = new Map(); // key -> Buffer
@@ -203,4 +226,4 @@ async function warm() {
   if (failed) setTimeout(warm, 5 * 60 * 1000).unref();
   else console.log(`tts ready: ${progress().ready} clips`);
 }
-module.exports = { enabled, call, win, warm, voices, library, exact, progress, LANGS, contentType: MIME[cfg.format] || 'application/octet-stream' };
+module.exports = { enabled, call, win, quip, classic, warm, voices, library, exact, progress, LANGS, contentType: MIME[cfg.format] || 'application/octet-stream' };
