@@ -383,9 +383,6 @@ async function speakBall(ball, preview){
           const blob = await r.blob();
           if (seq !== speakSeq) return;
           await playClip(blob);
-          // Joke plus the call that follows (up to 3 s): hold the next ball, or a fast draw would skip this number.
-          const ms = (player.duration || 3)*1000 + 3500;
-          if (auto && !player.paused && ms + performance.now() - started > auto*1000) hostApi('hold', {ball, ms}).catch(() => {});
           await new Promise(res => { player.onended = res; setTimeout(res, (player.duration || 3) * 1000 + 500); });
           if (seq !== speakSeq) return;
         }
@@ -396,9 +393,9 @@ async function speakBall(ball, preview){
       const blob = await r.blob();
       if (seq !== speakSeq) return;
       await playClip(blob);
-      // Never cut a joke: if it outlasts the interval, ask the server to wait for the punchline.
-      const ms = player.duration*1000 + 500;
-      if (auto && !player.paused && ms + performance.now() - started > auto*1000) hostApi('hold', {ball, ms}).catch(() => {});
+      // The interval counts from the end of the call, joke or not: next ball
+      // comes autoSeconds after the caller finishes talking, never right after.
+      if (auto && !player.paused) hostApi('hold', {ball, ms: player.duration*1000 + auto*1000}).catch(() => {});
       return;
     }
   } catch(e) { /* fallback below */ }

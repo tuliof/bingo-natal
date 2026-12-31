@@ -34,7 +34,7 @@ function voiceList(lang) {
 const VOICES = { pt: voiceList('pt'), en: voiceList('en') };
 const PACKS = [ // pre-recorded announcer packs: public/voices-audio/<id>.mp3 (joke+call) and
   // <id>-plain.mp3 (call only), each cut by its .json offsets
-  { id: 'celina', label: 'Celina' }, { id: 'leo', label: 'Léo' },
+  { id: 'leo', label: 'Léo' }, { id: 'celina', label: 'Celina' },
   { id: 'maria', label: 'Maria' }, { id: 'david', label: 'David' },
 ];
 // Start of every audio frame in an mp3 (MPEG-1 layer III), so a clip is cut exactly between

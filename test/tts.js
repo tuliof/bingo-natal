@@ -31,10 +31,10 @@ async function main() {
   assert.equal(calls[0].auth, 'Bearer secret');
   assert.equal(calls[0].voice, 'pt-voice');
   assert.equal(fs.readdirSync(dir).filter(f => f.endsWith('.mp3')).length, 1);
-  assert.deepEqual((await (await get('/api/voices')).json()).pt.map(v => v.id), ['celina', 'leo', 'maria', 'david']); // pre-recorded packs always ready
+  assert.deepEqual((await (await get('/api/voices')).json()).pt.map(v => v.id), ['leo', 'celina', 'maria', 'david']); // pre-recorded packs always ready
 
   // each pack clip is cut exactly: as long as its entry says, and starting on a frame
-  for (const id of ['celina', 'leo', 'maria', 'david']) {
+  for (const id of ['leo', 'celina', 'maria', 'david']) {
     const offsets = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public', 'voices-audio', id + '.json'), 'utf8'));
     assert.equal(offsets.length, 76);
     for (const n of [1, 15, 16, 46, 75, 'win']) {
@@ -62,13 +62,13 @@ async function main() {
   assert.equal(new Set(calls.map(c => c.voice + c.input)).size, 687);
   for (const c of calls) if (!/bingo[ ,!]/i.test(c.input) || /(Letra|Letter) [BINGO],/.test(c.input)) assert.match(c.input, /(Letra [BINGO], número|Letter [BINGO], number) [\p{L} -]+\.$/u);
   // local TTS voices are not offered any more, only the pre-recorded packs
-  assert.deepEqual((await (await get('/api/voices')).json()).pt.map(v => v.id), ['celina', 'leo', 'maria', 'david']);
+  assert.deepEqual((await (await get('/api/voices')).json()).pt.map(v => v.id), ['leo', 'celina', 'maria', 'david']);
   assert.deepEqual((await (await get('/api/voices')).json()).en, []);
 
   // the listening page: every clip is listed once and can be played exactly
   assert.equal((await get('/vozes')).status, 200);
   const lib = await (await get('/api/library')).json();
-  assert.deepEqual(lib.pt.map((v) => [v.id, v.clips.length]), [['celina', 76], ['leo', 76], ['maria', 76], ['david', 76]]);
+  assert.deepEqual(lib.pt.map((v) => [v.id, v.clips.length]), [['leo', 76], ['celina', 76], ['maria', 76], ['david', 76]]);
   assert.deepEqual(lib.en, []);
   const before = calls.length;
   for (const v of [lib.pt[0]]) for (const c of v.clips) {
@@ -78,7 +78,7 @@ async function main() {
   for (const q of ['1?voice=david&clip=joke', '1?voice=nobody&clip=plain', '1?voice=pt-voice&clip=x', 'win?voice=pt-voice&clip=plain', '1?clip=plain']) assert.equal((await get('/api/tts/pt/' + q)).status, 404, q);
 
   // plain pack calls, New Year quips and classic nicknames are cut from their sprites
-  for (const id of ['celina', 'leo', 'maria', 'david']) {
+  for (const id of ['leo', 'celina', 'maria', 'david']) {
     for (const [kind, count] of [['plain', 75], ['quips', 25], ['classics', 23], ['specials', 2]]) {
       const offsets = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public', 'voices-audio', `${id}-${kind}.json`), 'utf8'));
       assert.equal(offsets.length, count, `${id}-${kind} offsets`);
