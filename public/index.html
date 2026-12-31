@@ -337,7 +337,7 @@ function connect(code){
 // the first tap anywhere, and a button to recover if the browser still refuses.
 const player = new Audio();
 const shouter = new Audio(); // the voice over the victory music
-let audioUnlocked = false, speakSeq = 0;
+let audioUnlocked = false, speakSeq = 0, ballsSinceJoke = 99;
 function silentWav(){
   const b = new DataView(new ArrayBuffer(844)), str = (o,x) => [...x].forEach((c,i) => b.setUint8(o+i, c.charCodeAt(0)));
   str(0,'RIFF'); b.setUint32(4,836,true); str(8,'WAVEfmt '); b.setUint32(16,16,true); b.setUint16(20,1,true); b.setUint16(22,1,true);
@@ -367,7 +367,9 @@ async function speakBall(ball, preview){
   // A joke on every ball gets old fast: roughly one call in four gets the fun line,
   // the rest are plain letter and number. Voice previews always play the fun line.
   const auto = preview ? 0 : state.config.autoSeconds, started = performance.now();
-  const joke = preview || Math.random() < 0.25;
+  // Random, but never twice in a row and never more than 6 plain balls without one.
+  const joke = preview || (ballsSinceJoke >= 6 || (ballsSinceJoke >= 1 && Math.random() < 0.25));
+  if (!preview) ballsSinceJoke = joke ? 0 : ballsSinceJoke + 1;
   // Server voice first; any failure or delay falls back to the browser voice.
   try {
     const v = encodeURIComponent(voiceId());
