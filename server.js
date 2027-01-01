@@ -359,7 +359,10 @@ async function handle(req, res) {
       if (action === 'pause') { if (room.status === 'playing') { room.status = 'paused'; stopDraw(room); broadcast(room); } }
       if (action === 'resume') { if (room.status === 'paused') { room.status = 'playing'; broadcast(room); scheduleAuto(room); } }
       // the caller is still talking about this ball: next automatic draw in body.ms
-      if (action === 'hold' && body.ball === room.called[room.called.length - 1]) scheduleAuto(room, Math.min(12000, Math.max(0, Number(body.ms) || 0)));
+      if (action === 'hold' && body.ball === room.called[room.called.length - 1]) {
+        // the interval counts from the end of the call, so the limit is a long call plus the interval
+        scheduleAuto(room, Math.min(12000 + room.config.autoSeconds * 1000, Math.max(0, Number(body.ms) || 0)));
+      }
       if (action === 'new-round') { if (room.test) testRound(room); else newRound(room); }
       if (action === 'kick' && body.playerId) { room.players.delete(body.playerId); broadcast(room); }
       return sendJson(res, 200, publicState(room));

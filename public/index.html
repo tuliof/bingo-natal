@@ -400,6 +400,9 @@ async function speakBall(ball, preview){
           const blob = await r.blob();
           if (seq !== speakSeq) return;
           await playClip(blob);
+          // No new ball during the joke: wait for it, up to 3 s to load the call, and
+          // the interval. The hold below replaces this one when the number is called.
+          if (auto && !player.paused) hostApi('hold', {ball, ms: player.duration*1000 + 3500 + auto*1000}).catch(() => {});
           await new Promise(res => { player.onended = res; setTimeout(res, (player.duration || 3) * 1000 + 500); });
           if (seq !== speakSeq) return;
         }

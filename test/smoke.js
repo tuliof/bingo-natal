@@ -87,6 +87,14 @@ async function main() {
   await post(`/api/rooms/${code}/hold`, { hostToken, ball: -1, ms: 9000 });
   await new Promise(r => setTimeout(r, 800));
   assert.equal(await count(), 2);
+
+  // a long interval is not cut short: call of 4 s plus 30 s
+  const now = (await post(`/api/rooms/${code}/config`, { hostToken, autoSeconds: 30 })).data;
+  const realTimeout = global.setTimeout, delays = [];
+  global.setTimeout = (fn, ms, ...a) => { delays.push(ms); return realTimeout(fn, ms, ...a); };
+  await post(`/api/rooms/${code}/hold`, { hostToken, ball: now.lastBall, ms: 34000 });
+  global.setTimeout = realTimeout;
+  assert.ok(delays.some(ms => ms >= 34000 && ms < 40000), `hold was cut short: ${delays}`);
   await post(`/api/rooms/${code}/pause`, { hostToken });
 
   // recent balls are hidden from players unless the host turns them on
