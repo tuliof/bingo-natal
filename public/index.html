@@ -82,6 +82,14 @@
   .board .called{background:var(--c);color:#fff;font-weight:800}
   .board .last{box-shadow:0 0 0 3px var(--gold)}
   .facts{margin:0;background:rgba(20,41,79,.72);border-radius:99px;padding:5px 14px;font-size:14px;text-align:center}
+  .modes{display:grid;gap:10px;margin-top:12px}
+  button.mode{text-align:left;padding:16px;border-radius:14px}
+  button.mode b{display:block;font:400 24px/1.1 var(--display);margin-bottom:2px}
+  button.mode span{opacity:.75;font-size:15px}
+  button.mode.tv{background:#ffb02e;color:#231600} button.mode.me{background:#3fd68f;color:#06281a}
+  body.both #view-host .qr,body.both #view-host .joinurl,body.both #view-host .board,body.both #view-host .facts{display:none}
+  body.both #host-lobby{text-align:left} body.both .code{font-size:44px}
+  body.both #host-controls{position:sticky;bottom:8px;z-index:5}
   .players{display:flex;flex-wrap:wrap;gap:6px;justify-content:center} .chip{background:#dfe8f5;color:var(--ink);border-radius:99px;padding:6px 12px;font-size:15px}
   #host-lobby{text-align:center} .code{font:400 clamp(46px,13vw,84px)/1 var(--display);letter-spacing:.12em;margin:4px 0;color:var(--red)}
   .qr{display:block;margin:6px auto;width:min(230px,34dvh)} .joinurl{color:var(--soft);word-break:break-all;margin:0 0 12px;font-size:14px}
@@ -173,7 +181,10 @@
       <div class="voice hidden"><span data-i18n="voicePick">Announcer</span><div class="voice-grid"></div></div>
       <label class="check"><input type="checkbox" id="cfg-recent"> <span data-i18n="showRecent"></span></label>
       <label class="check"><input type="checkbox" id="cfg-tell"> <span data-i18n="tellWin"></span></label>
-      <button class="main" id="btn-create" data-i18n="create">Create room</button>
+      <div class="modes">
+        <button class="mode tv" id="btn-create-tv"><b data-i18n="modeTv"></b><span data-i18n="modeTvSub"></span></button>
+        <button class="mode me" id="btn-create-me"><b data-i18n="modeMe"></b><span data-i18n="modeMeSub"></span></button>
+      </div>
     </div>
     <div class="paper">
       <h2 data-i18n="joinRoom">Join a room</h2>
@@ -198,6 +209,7 @@
       <img class="qr" id="host-qr" alt="QR code to join the room">
       <div class="code" id="host-code"></div>
       <p class="joinurl" id="host-joinurl"></p>
+      <button class="quiet hidden" id="btn-share" data-i18n="shareInvite" style="width:100%"></button>
       <p><b><span data-i18n="players">Players</span>: <span id="host-count">0</span></b></p>
       <div class="players" id="host-players"></div>
       <label class="auto" id="host-auto"><span data-i18n="autoDraw">Automatic drawing</span><select id="host-cfg-auto">
@@ -258,7 +270,7 @@ const STRINGS = {
     namePh:'What should we call you when you win?', getCard:'Get my card',
     scanQr:'Point your phone camera here, or type the code',
     players:'Players', winsWith:'Wins with', inRoom:n=>n===1?'1 player':n+' players',
-    startGame:'Start the game', drawBall:'Draw a ball', pause:'Pause', resume:'Resume',
+    startGame:'Start', modeTv:'📺 Screen on the TV', modeTvSub:'A spare device shows the game', modeMe:'🙋 I run it and play', modeMeSub:'Just this phone, I play too', shareInvite:'Share invite', yourName2:'Your name', drawBall:'Draw a ball', pause:'Pause', resume:'Resume',
     balls:'balls', roundWord:'round', settings:'Settings',
     newRound:'New round with new cards',
     nobodyYet:'Nobody has joined yet', bingoOf:'BINGO!', youWon:'You won!', keepPlaying:'Keep playing',
@@ -280,7 +292,7 @@ const STRINGS = {
     namePh:'Como vão te chamar quando você ganhar?', getCard:'Pegar minha cartela',
     scanQr:'Aponta a câmera do celular aqui, ou digita o código',
     players:'Jogadores', winsWith:'Ganha com', inRoom:n=>n===1?'1 jogador':n+' jogadores',
-    startGame:'Começar o jogo', drawBall:'Sortear pedra', pause:'Pausar', resume:'Continuar',
+    startGame:'Começar', modeTv:'📺 Tela na TV', modeTvSub:'Aparelho sobrando mostra o jogo', modeMe:'🙋 Eu comando e jogo', modeMeSub:'Só este celular, eu jogo junto', shareInvite:'Compartilhar convite', drawBall:'Sortear pedra', pause:'Pausar', resume:'Continuar',
     balls:'pedras', roundWord:'rodada', settings:'Configuração',
     newRound:'Nova rodada com cartelas novas',
     nobodyYet:'Ninguém entrou ainda', bingoOf:'BINGO!',
@@ -319,7 +331,12 @@ const patternLabel = p => STRINGS[lang].patternLabels[p] || p;
 const letter = n => 'BINGO'[Math.floor((n-1)/15)];
 let state = null, role = null, roomCode = null, hostToken = null, playerToken = null, myCard = null, cardCode = null, marked = new Set(), lastSpoken = null, voiceOn = true, lastRoom = null;
 
-function show(view){ document.body.classList.toggle('playing', view==='player'); $('btn-home').classList.toggle('hidden', view==='home'); for (const v of ['home','join','host','player']) $('view-'+v).classList.toggle('hidden', v!==view); }
+function show(view){
+  document.body.classList.toggle('playing', view==='player' || view==='both');
+  document.body.classList.toggle('both', view==='both');
+  $('btn-home').classList.toggle('hidden', view==='home');
+  for (const v of ['home','join','host','player']) $('view-'+v).classList.toggle('hidden', view==='both' ? (v!=='host' && v!=='player') : v!==view);
+}
 async function api(path, body){
   const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body||{})});
   const data = await r.json().catch(()=>({}));
@@ -327,8 +344,8 @@ async function api(path, body){
   return data;
 }
 function connect(code){
-  const es = new EventSource(`/api/rooms/${code}/events${role==='host' ? '?hostToken='+hostToken : ''}`);
-  es.addEventListener('open', () => remember(role==='host'), {once:true});
+  const es = new EventSource(`/api/rooms/${code}/events${role!=='player' ? '?hostToken='+hostToken : ''}`);
+  es.addEventListener('open', () => remember(role!=='player'), {once:true});
   es.onmessage = e => { state = JSON.parse(e.data); render(); };
   es.onerror = () => { /* EventSource reconnects on its own */ };
 }
@@ -452,7 +469,7 @@ function confetti(ms){
 function stopConfetti(){ cancelAnimationFrame(confettiFrame); const c = $('confetti'); if (c) c.remove(); }
 function closeParty(){ $('party').classList.add('hidden'); stopConfetti(); }
 function celebrate(winner){
-  const mine = role === 'player' && winner.playerId === localStorage.getItem('bingo-player-id-'+roomCode);
+  const mine = role !== 'host' && winner.playerId === localStorage.getItem('bingo-player-id-'+roomCode);
   const word = $('party-word'), name = $('party-name');
   $('party-actions').classList.toggle('hidden', role !== 'host');
   word.textContent = 'BINGO!'; name.textContent = mine ? t('youWon') : winner.name;
@@ -460,7 +477,7 @@ function celebrate(winner){
   word.onanimationend = () => { word.className = 'groove'; };
   $('party').classList.remove('hidden');
   confetti(8000);
-  if (role === 'host' || (state.test && !state.hosted)) victorySound();
+  if (role !== 'player' || (state.test && !state.hosted)) victorySound();
   if (navigator.vibrate) navigator.vibrate(mine ? [120,60,120,60,500] : 200);
 }
 $('party').onclick = closeParty;
@@ -514,13 +531,13 @@ function render(){
   voiceOn = state.config.voice;
   setTheme(state.config.theme || 'christmas');
   const susp = $('host-suspense');
-  if (susp) { susp.textContent = t('suspense'); susp.classList.toggle('hidden', !(role === 'host' && state.suspense)); }
+  if (susp) { susp.textContent = t('suspense'); susp.classList.toggle('hidden', !(role !== 'player' && state.suspense)); }
   const last = state.lastBall, called = new Set(state.called);
   // null = first state after loading the page: do not replay an old victory
   if (winsSeen !== null && state.winners.length > winsSeen) celebrate(state.winners[state.winners.length-1]);
   else if (state.status !== 'paused' && !$('party').classList.contains('hidden')) closeParty();
   winsSeen = state.winners.length;
-  if (role === 'host'){
+  if (role !== 'player'){
     const inLobby = state.status === 'lobby';
     // one speed select: above "start" in the lobby, under the draw buttons during the game
     const speed = $('host-auto'), slot = $(inLobby ? 'host-lobby' : 'host-controls');
@@ -530,6 +547,7 @@ function render(){
     $('host-count').textContent = state.players.length;
     playersHtml($('host-players')); playersHtml($('host-players-game'));
     $('btn-start').disabled = state.players.length === 0;
+    $('btn-share').classList.toggle('hidden', role !== 'both');
     $('host-pattern').textContent = patternLabel(state.config.pattern);
     $('host-cfg-pattern').value = state.config.pattern; $('host-cfg-recent').checked = state.config.showRecent; $('host-cfg-tell').checked = state.config.tellWin; $('host-cfg-theme').value = state.config.theme || 'christmas';
     // do not reset a select in use unless the server value really changed
@@ -545,14 +563,14 @@ function render(){
     }
     if (!last) lastSpoken = 0;
     else if (lastSpoken !== state.called.length){ lastSpoken = state.called.length; speakBall(last); }
-    $('host-calls').innerHTML = state.winners.length && state.status === 'paused' ? winnerHtml() : state.called.slice(-6,-1).reverse().map(miniHtml).join('');
+    $('host-calls').innerHTML = state.winners.length && state.status === 'paused' ? winnerHtml() : state.called.slice(-4,-1).reverse().map(miniHtml).join('');
     if (!$('board').children.length) buildBoard();
     document.querySelectorAll('#board [data-ball]').forEach(c => { const n = +c.dataset.ball; c.classList.toggle('called', called.has(n)); c.classList.toggle('last', n === last); });
     $('btn-pause').textContent = t(state.status === 'paused' ? 'resume' : 'pause');
     $('btn-pause').disabled = state.status === 'finished';
     $('btn-draw').disabled = state.status === 'finished';
   }
-  if (role === 'player'){
+  if (role !== 'host'){
     const lobby = state.status === 'lobby';
     $('btn-bingo').disabled = lobby;
     $('player-count').textContent = t('inRoom')(state.players.length);
@@ -560,7 +578,7 @@ function render(){
     const recent = state.config.showRecent, won = state.winners.length && state.status === 'paused';
     $('view-player').classList.toggle('recent', recent); $('player-now').classList.toggle('hidden', !recent);
     $('player-now').innerHTML = !recent ? '' : won ? winnerHtml()
-      : last ? `<span class="bauble ${letter(last)}">${letter(last)} ${last}</span>` + state.called.slice(-5,-1).reverse().map(miniHtml).join('') : '';
+      : last ? `<span class="bauble ${letter(last)}">${letter(last)} ${last}</span>` + state.called.slice(-4,-1).reverse().map(miniHtml).join('') : '';
     const me = state.players.find(p=>p.id===localStorage.getItem('bingo-player-id-'+roomCode)), complete = !!(me && me.complete);
     $('btn-bingo').classList.toggle('ready', complete); $('player-msg').classList.toggle('ready', complete);
     if (!msgTimer) $('player-msg').textContent = complete ? t('youHaveIt') : lobby ? t('waitingStart')
@@ -631,16 +649,40 @@ $('btn-back').onclick = () => { location.href = `/r/${lastRoom.code}${lastRoom.h
 $('btn-home').onclick = () => {
   if (!$('view-join').classList.contains('hidden') || roomCode === 'XYZW' || confirm(t('leaveConfirm'))) location.href = '/';
 };
-$('btn-create').onclick = async () => {
+async function createRoom(playToo){
   const data = await api('/api/rooms', {pattern:$('cfg-pattern').value, autoSeconds:+$('cfg-auto').value, voice:$('cfg-voice').checked, showRecent:$('cfg-recent').checked, tellWin:$('cfg-tell').checked, theme:$('cfg-theme').value});
   saveSetup({pattern:$('cfg-pattern').value, auto:+$('cfg-auto').value, voice:$('cfg-voice').checked, recent:$('cfg-recent').checked, tell:$('cfg-tell').checked, theme:$('cfg-theme').value});
-  role='host'; roomCode=data.code; hostToken=data.hostToken;
+  roomCode=data.code; hostToken=data.hostToken;
   localStorage.setItem('bingo-host-'+roomCode, hostToken);
-  history.replaceState(null,'','/r/'+roomCode+'?host=1');
   $('host-code').textContent = roomCode;
   $('host-qr').src = `/api/rooms/${roomCode}/qr.svg`;
   $('host-joinurl').textContent = data.joinUrl;
-  show('host'); connect(roomCode);
+  if (playToo){
+    // Master and player on this phone: join the room we just made.
+    const name = localStorage.getItem('bingo-name') || prompt(t('yourName')) || 'Mestre';
+    const joined = await api(`/api/rooms/${roomCode}/join`, {name});
+    localStorage.setItem('bingo-name', joined.name);
+    role='both'; playerToken=joined.playerToken;
+    localStorage.setItem('bingo-player-'+roomCode, playerToken);
+    localStorage.setItem('bingo-player-id-'+roomCode, joined.playerId);
+    localStorage.setItem('bingo-both-'+roomCode, '1');
+    $('player-room').textContent = roomCode; $('player-name').textContent = joined.name;
+    setCard(joined);
+    history.replaceState(null,'','/r/'+roomCode+'?host=1&play=1');
+    show('both');
+  } else {
+    role='host';
+    history.replaceState(null,'','/r/'+roomCode+'?host=1');
+    show('host');
+  }
+  connect(roomCode);
+}
+$('btn-create-tv').onclick = () => createRoom(false);
+$('btn-create-me').onclick = () => createRoom(true);
+$('btn-share').onclick = () => {
+  const url = location.origin + '/r/' + roomCode;
+  if (navigator.share) navigator.share({title: document.title, text: t('shareInvite') + ': ' + roomCode, url}).catch(() => {});
+  else navigator.clipboard && navigator.clipboard.writeText(url);
 };
 $('btn-goto-join').onclick = () => {
   const code = $('join-code').value.trim().toUpperCase();
@@ -653,12 +695,12 @@ $('btn-join').onclick = async () => {
     const saved = localStorage.getItem('bingo-player-'+roomCode);
     const data = await api(`/api/rooms/${roomCode}/join`, {name:$('join-name').value, playerToken: saved || undefined});
     localStorage.setItem('bingo-name', data.name);
-    role='player'; playerToken=data.playerToken;
+    if (role !== 'both') role='player'; playerToken=data.playerToken;
     localStorage.setItem('bingo-player-'+roomCode, playerToken);
     localStorage.setItem('bingo-player-id-'+roomCode, data.playerId);
     $('player-room').textContent = roomCode;
     $('player-name').textContent = data.name;
-    setCard(data); show('player'); connect(roomCode);
+    setCard(data); if (role === 'both'){ show('both'); } else { show('player'); connect(roomCode); }
   } catch(e){ $('join-error').textContent = e.message; }
 };
 $('btn-bingo').onclick = async () => {
@@ -791,7 +833,17 @@ prefill(); applyLang();
   const isTest = roomCode === 'XYZW'; // practice room, see server.js
   const savedHost = isTest ? 'test' : localStorage.getItem('bingo-host-'+roomCode);
   if (new URLSearchParams(location.search).get('host') && savedHost){
-    role='host'; hostToken=savedHost;
+    hostToken=savedHost;
+    if (new URLSearchParams(location.search).get('play') || localStorage.getItem('bingo-both-'+roomCode)){
+      role='both';
+      $('host-code').textContent = roomCode;
+      $('host-qr').src = `/api/rooms/${roomCode}/qr.svg`;
+      $('host-joinurl').textContent = location.origin + '/r/' + roomCode;
+      show('both'); connect(roomCode);
+      $('btn-join').click();
+      return;
+    }
+    role='host';
     $('host-code').textContent = roomCode;
     $('host-qr').src = `/api/rooms/${roomCode}/qr.svg`;
     $('host-joinurl').textContent = location.origin + '/r/' + roomCode;
